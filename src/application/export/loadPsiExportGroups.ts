@@ -52,10 +52,18 @@ function orderModuleNames(preferred: string[], found: string[]): string[] {
   return result;
 }
 
-function toExportTask(document: TaskDocument): PsiExportTask {
+/** One row per file. Copied tasks can share meta.id and must stay selectable. */
+function exportTaskKey(filePath: string | null, taskId: string): string {
+  if (!filePath) {
+    return `id:${taskId}`;
+  }
+  return `file:${filePath.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase()}`;
+}
+
+function toExportTask(document: TaskDocument, filePath: string | null): PsiExportTask {
   const meta = document.meta;
   return {
-    taskId: meta.id,
+    taskId: exportTaskKey(filePath, meta.id),
     taskName: meta.name?.trim() || 'Без названия',
     taskShortLabel: getTaskShortLabel(meta),
     releaseNumber: meta.releaseNumber?.trim() || '',
@@ -76,21 +84,18 @@ export async function loadPsiExportGroups(): Promise<PsiExportModuleGroup[]> {
   const recentProjects = useAppStore.getState().recentProjects as RecentTask[];
   const current = useProjectStore.getState().current;
   const tasks: PsiExportTask[] = [];
-  const seenPaths = new Set<string>();
-  const seenIds = new Set<string>();
+  const seenKeys = new Set<string>();
 
   const take = (document: TaskDocument, filePath: string | null) => {
     if (resolveTemplateId(document.meta.templateId) !== 'psi') {
       return;
     }
-    if (seenIds.has(document.meta.id)) {
+    const key = exportTaskKey(filePath, document.meta.id);
+    if (seenKeys.has(key)) {
       return;
     }
-    seenIds.add(document.meta.id);
-    if (filePath) {
-      seenPaths.add(filePath);
-    }
-    tasks.push(toExportTask(document));
+    seenKeys.add(key);
+    tasks.push(toExportTask(document, filePath));
   };
 
   if (current) {
@@ -101,7 +106,7 @@ export async function loadPsiExportGroups(): Promise<PsiExportModuleGroup[]> {
     if (recent.filePath.startsWith('__unsaved__')) {
       continue;
     }
-    if (seenPaths.has(recent.filePath) || seenIds.has(recent.id)) {
+    if (seenKeys.has(exportTaskKey(recent.filePath, recent.id))) {
       continue;
     }
     if (!projectFileService.isAvailable()) {
@@ -109,7 +114,6 @@ export async function loadPsiExportGroups(): Promise<PsiExportModuleGroup[]> {
     }
     try {
       const opened = await projectFileService.openFromPath(recent.filePath);
-      seenPaths.add(opened.filePath);
       take(opened.document, opened.filePath);
     } catch {
       // Skip unreadable recent entries.

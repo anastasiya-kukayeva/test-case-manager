@@ -101,7 +101,17 @@ export function PsiExportPage() {
     [groups, query],
   );
 
+  const allTaskIds = useMemo(
+    () => groups.flatMap((group) => group.tasks.map((task) => task.taskId)),
+    [groups],
+  );
   const selectedCount = selectedIds.size;
+  const allSelected = allTaskIds.length > 0 && allTaskIds.every((id) => selectedIds.has(id));
+  const someSelected = selectedCount > 0 && !allSelected;
+
+  const toggleAll = (checked: boolean) => {
+    setSelectedIds(checked ? new Set(allTaskIds) : new Set());
+  };
 
   const toggleTask = (taskId: string) => {
     setSelectedIds((currentIds) => {
@@ -163,7 +173,7 @@ export function PsiExportPage() {
       <FadeIn>
         <Title order={2}>Выгрузка ПСИ</Title>
         <Text c="dimmed" mt="xs">
-          Отметьте задачи. В Word они соберутся по модулям: каждый модуль с нового листа, затем его тест-кейсы.
+          Отметьте задачи с шаблоном ПСИ или выберите все. В Word они соберутся по модулям: каждый модуль с нового листа, затем его тест-кейсы.
         </Text>
       </FadeIn>
 
@@ -205,7 +215,7 @@ export function PsiExportPage() {
 
       {!loading && !error && groups.length === 0 ? (
         <Text c="dimmed" size="sm">
-          Нет задач ПСИ среди недавно открытых.
+          Нет задач с шаблоном ПСИ.
         </Text>
       ) : null}
 
@@ -213,6 +223,15 @@ export function PsiExportPage() {
         <Text c="dimmed" size="sm">
           Ничего не найдено
         </Text>
+      ) : null}
+
+      {!loading && !error && allTaskIds.length > 0 ? (
+        <Checkbox
+          checked={allSelected}
+          indeterminate={someSelected}
+          label="Все задачи ПСИ"
+          onChange={(event) => toggleAll(event.currentTarget.checked)}
+        />
       ) : null}
 
       <Stack gap="sm">
@@ -282,7 +301,10 @@ export function PsiExportPage() {
           borderTop: '1px solid var(--mantine-color-default-border)',
         }}
       >
-        <Text size="sm">Выбрано задач: {selectedCount}</Text>
+        <Text size="sm">
+          Выбрано задач: {selectedCount}
+          {allTaskIds.length > 0 ? ` из ${allTaskIds.length}` : ''}
+        </Text>
         <Button
           leftSection={<IconFileExport size={16} />}
           disabled={selectedCount === 0}

@@ -32,6 +32,10 @@ import { useUiStore } from '@/stores/useUiStore';
 
 const UNASSIGNED_LABEL = 'Без приложения';
 
+function applicationAccordionValue(group: ApplicationGroup): string {
+  return group.applicationId ?? `name:${group.applicationName}`;
+}
+
 function taskCount(group: ApplicationGroup): number {
   return group.modules.reduce((sum, moduleGroup) => sum + moduleGroup.tasks.length, 0);
 }
@@ -52,6 +56,10 @@ export function ApplicationsPage() {
   const [createOpened, setCreateOpened] = useState(false);
   const [createApplication, setCreateApplication] = useState('');
   const [createModule, setCreateModule] = useState('');
+  const expandedApplications = useUiStore((state) => state.applicationListExpandedIds);
+  const setExpandedApplications = useUiStore((state) => state.setApplicationListExpandedIds);
+  const expandedModules = useUiStore((state) => state.applicationModuleExpanded);
+  const setExpandedModules = useUiStore((state) => state.setApplicationModuleExpanded);
   const reload = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -82,7 +90,12 @@ export function ApplicationsPage() {
     current?.document.meta.module,
   ]);
 
-  const openTask = async (task: ApplicationTaskItem) => {
+  const openTask = async (
+    applicationValue: string,
+    moduleName: string,
+    task: ApplicationTaskItem,
+  ) => {
+    useUiStore.getState().rememberApplicationSection(applicationValue, moduleName);
     setOpeningId(task.taskId);
     try {
       const open = useProjectStore.getState().current;
@@ -111,7 +124,12 @@ export function ApplicationsPage() {
     }
   };
 
-  const openCreateForModule = (applicationName: string, moduleName: string) => {
+  const openCreateForModule = (
+    applicationValue: string,
+    applicationName: string,
+    moduleName: string,
+  ) => {
+    useUiStore.getState().rememberApplicationSection(applicationValue, moduleName);
     setCreateApplication(applicationName === UNASSIGNED_LABEL ? '' : applicationName);
     setCreateModule(moduleName === UNASSIGNED_APPLICATION_MODULE ? '' : moduleName);
     setCreateOpened(true);
@@ -159,90 +177,114 @@ export function ApplicationsPage() {
 
       {!loading && groups.length > 0 ? (
         <FadeIn>
-          <Accordion multiple variant="separated" radius="lg" defaultValue={[]}>
-            {groups.map((group) => (
-              <Accordion.Item
-                key={group.applicationId ?? `name:${group.applicationName}`}
-                value={group.applicationId ?? `name:${group.applicationName}`}
-              >
-                <Accordion.Control>
-                  <Group justify="space-between" pr="md" wrap="nowrap">
-                    <Text fw={700} lineClamp={1}>
-                      {group.applicationName}
-                    </Text>
-                    <Badge variant="light">{taskCount(group)}</Badge>
-                  </Group>
-                </Accordion.Control>
-                <Accordion.Panel>
-                  <Stack gap="sm">
-                    {group.modules.length === 0 ? (
-                      <Text size="sm" c="dimmed">
-                        Нет задач, привязанных к этому приложению
+          <Accordion
+            multiple
+            variant="separated"
+            radius="lg"
+            value={expandedApplications}
+            onChange={setExpandedApplications}
+          >
+            {groups.map((group) => {
+              const applicationValue = applicationAccordionValue(group);
+              return (
+                <Accordion.Item key={applicationValue} value={applicationValue}>
+                  <Accordion.Control>
+                    <Group justify="space-between" pr="md" wrap="nowrap">
+                      <Text fw={700} lineClamp={1}>
+                        {group.applicationName}
                       </Text>
-                    ) : (
-                      <Accordion multiple variant="contained" radius="md">
-                        {group.modules.map((moduleGroup) => (
-                          <Accordion.Item
-                            key={moduleGroup.moduleName}
-                            value={moduleGroup.moduleName}
-                          >
-                            <Accordion.Control>
-                              <Group justify="space-between" pr="md" wrap="nowrap">
-                                <Text fw={600} lineClamp={1}>
-                                  {moduleGroup.moduleName}
-                                </Text>
-                                <Badge variant="light" size="sm">
-                                  {moduleGroup.tasks.length}
-                                </Badge>
-                              </Group>
-                            </Accordion.Control>
-                            <Accordion.Panel>
-                              <Stack gap="sm">
-                                <Button
-                                  size="xs"
-                                  variant="light"
-                                  leftSection={<IconPlus size={14} />}
-                                  w="fit-content"
-                                  onClick={() =>
-                                    openCreateForModule(group.applicationName, moduleGroup.moduleName)
-                                  }
-                                >
-                                  Создать задачу
-                                </Button>
-                                {moduleGroup.tasks.map((task) => (
-                                  <UnstyledButton
-                                    key={task.taskId}
-                                    onClick={() => void openTask(task)}
-                                    disabled={openingId === task.taskId}
-                                    style={{
-                                      display: 'block',
-                                      width: '100%',
-                                      padding: '10px 12px',
-                                      borderRadius: 8,
-                                      textAlign: 'left',
-                                    }}
-                                    className="tcm-app-task-row"
+                      <Badge variant="light">{taskCount(group)}</Badge>
+                    </Group>
+                  </Accordion.Control>
+                  <Accordion.Panel>
+                    <Stack gap="sm">
+                      {group.modules.length === 0 ? (
+                        <Text size="sm" c="dimmed">
+                          Нет задач, привязанных к этому приложению
+                        </Text>
+                      ) : (
+                        <Accordion
+                          multiple
+                          variant="contained"
+                          radius="md"
+                          value={expandedModules[applicationValue] ?? []}
+                          onChange={(moduleNames) =>
+                            setExpandedModules(applicationValue, moduleNames)
+                          }
+                        >
+                          {group.modules.map((moduleGroup) => (
+                            <Accordion.Item
+                              key={moduleGroup.moduleName}
+                              value={moduleGroup.moduleName}
+                            >
+                              <Accordion.Control>
+                                <Group justify="space-between" pr="md" wrap="nowrap">
+                                  <Text fw={600} lineClamp={1}>
+                                    {moduleGroup.moduleName}
+                                  </Text>
+                                  <Badge variant="light" size="sm">
+                                    {moduleGroup.tasks.length}
+                                  </Badge>
+                                </Group>
+                              </Accordion.Control>
+                              <Accordion.Panel>
+                                <Stack gap="sm">
+                                  <Button
+                                    size="xs"
+                                    variant="light"
+                                    leftSection={<IconPlus size={14} />}
+                                    w="fit-content"
+                                    onClick={() =>
+                                      openCreateForModule(
+                                        applicationValue,
+                                        group.applicationName,
+                                        moduleGroup.moduleName,
+                                      )
+                                    }
                                   >
-                                    <Text fw={600} size="sm">
-                                      {task.taskShortLabel}
-                                    </Text>
-                                    {task.taskShortLabel !== task.taskName ? (
-                                      <Text size="xs" c="dimmed" lineClamp={1}>
-                                        {task.taskName}
+                                    Создать задачу
+                                  </Button>
+                                  {moduleGroup.tasks.map((task) => (
+                                    <UnstyledButton
+                                      key={task.taskId}
+                                      onClick={() =>
+                                        void openTask(
+                                          applicationValue,
+                                          moduleGroup.moduleName,
+                                          task,
+                                        )
+                                      }
+                                      disabled={openingId === task.taskId}
+                                      style={{
+                                        display: 'block',
+                                        width: '100%',
+                                        padding: '10px 12px',
+                                        borderRadius: 8,
+                                        textAlign: 'left',
+                                      }}
+                                      className="tcm-app-task-row"
+                                    >
+                                      <Text fw={600} size="sm">
+                                        {task.taskShortLabel}
                                       </Text>
-                                    ) : null}
-                                  </UnstyledButton>
-                                ))}
-                              </Stack>
-                            </Accordion.Panel>
-                          </Accordion.Item>
-                        ))}
-                      </Accordion>
-                    )}
-                  </Stack>
-                </Accordion.Panel>
-              </Accordion.Item>
-            ))}
+                                      {task.taskShortLabel !== task.taskName ? (
+                                        <Text size="xs" c="dimmed" lineClamp={1}>
+                                          {task.taskName}
+                                        </Text>
+                                      ) : null}
+                                    </UnstyledButton>
+                                  ))}
+                                </Stack>
+                              </Accordion.Panel>
+                            </Accordion.Item>
+                          ))}
+                        </Accordion>
+                      )}
+                    </Stack>
+                  </Accordion.Panel>
+                </Accordion.Item>
+              );
+            })}
           </Accordion>
         </FadeIn>
       ) : null}

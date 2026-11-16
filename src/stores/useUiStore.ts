@@ -33,6 +33,14 @@ type UiStoreState = {
   /** Where the open task card was entered from. Tasks list keeps the usual back button. */
   taskOpenedFrom: 'tasks' | 'applications';
   setTaskOpenedFrom: (from: 'tasks' | 'applications') => void;
+  /** Application accordions left open. Survives opening a task and coming back. */
+  applicationListExpandedIds: string[];
+  setApplicationListExpandedIds: (ids: string[]) => void;
+  /** Module accordions left open, keyed by the application accordion value. */
+  applicationModuleExpanded: Record<string, string[]>;
+  setApplicationModuleExpanded: (applicationValue: string, moduleNames: string[]) => void;
+  /** Keep the application and module the user opened a task from. */
+  rememberApplicationSection: (applicationValue: string, moduleName: string) => void;
 };
 
 export const useUiStore = create<UiStoreState>((set, get) => ({
@@ -44,8 +52,7 @@ export const useUiStore = create<UiStoreState>((set, get) => ({
   lastErrorMessage: null,
   setLastErrorMessage: (message) => set({ lastErrorMessage: message }),
   createTestCaseRequestId: 0,
-  requestCreateTestCase: () =>
-    set({ createTestCaseRequestId: get().createTestCaseRequestId + 1 }),
+  requestCreateTestCase: () => set({ createTestCaseRequestId: get().createTestCaseRequestId + 1 }),
   focusSearchRequestId: 0,
   requestFocusSearch: () => set({ focusSearchRequestId: get().focusSearchRequestId + 1 }),
   taskListExpandedIds: [],
@@ -77,4 +84,31 @@ export const useUiStore = create<UiStoreState>((set, get) => ({
   setRegressionSearch: (query) => set({ regressionSearch: query }),
   taskOpenedFrom: 'tasks',
   setTaskOpenedFrom: (from) => set({ taskOpenedFrom: from }),
+  applicationListExpandedIds: [],
+  setApplicationListExpandedIds: (ids) => set({ applicationListExpandedIds: ids }),
+  applicationModuleExpanded: {},
+  setApplicationModuleExpanded: (applicationValue, moduleNames) =>
+    set((state) => ({
+      applicationModuleExpanded: {
+        ...state.applicationModuleExpanded,
+        [applicationValue]: moduleNames,
+      },
+    })),
+  rememberApplicationSection: (applicationValue, moduleName) =>
+    set((state) => {
+      const applicationListExpandedIds = state.applicationListExpandedIds.includes(applicationValue)
+        ? state.applicationListExpandedIds
+        : [...state.applicationListExpandedIds, applicationValue];
+      const currentModules = state.applicationModuleExpanded[applicationValue] ?? [];
+      const moduleNames = currentModules.includes(moduleName)
+        ? currentModules
+        : [...currentModules, moduleName];
+      return {
+        applicationListExpandedIds,
+        applicationModuleExpanded: {
+          ...state.applicationModuleExpanded,
+          [applicationValue]: moduleNames,
+        },
+      };
+    }),
 }));
