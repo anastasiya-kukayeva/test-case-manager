@@ -17,7 +17,9 @@ export function isRegressionMode(value: string | undefined): value is Regression
 }
 
 export function matchesRegressionMode(testCase: TestCase, mode: RegressionMode): boolean {
-  return mode === 'task' ? Boolean(testCase.includeInTaskRegression) : Boolean(testCase.includeInRegression);
+  return mode === 'task'
+    ? Boolean(testCase.includeInTaskRegression)
+    : Boolean(testCase.includeInRegression);
 }
 
 export const UNASSIGNED_MODULE = 'Без модуля';
@@ -48,6 +50,8 @@ export type RegressionTaskGroup = {
   taskName: string;
   taskShortLabel: string;
   taskFilePath: string | null;
+  /** «Выводы и рекомендации» of this task. */
+  conclusions: string;
   cases: RegressionCaseItem[];
 };
 
@@ -157,11 +161,15 @@ async function loadTasks(): Promise<LoadedTask[]> {
   return tasks;
 }
 
-export async function loadRegressionCasesByModule(mode: RegressionMode): Promise<RegressionCasesByModule> {
+export async function loadRegressionCasesByModule(
+  mode: RegressionMode,
+): Promise<RegressionCasesByModule> {
   const directory = useDirectoryStore.getState();
   const cases: RegressionCaseItem[] = [];
+  const conclusionsByTask = new Map<string, string>();
 
   for (const task of await loadTasks()) {
+    conclusionsByTask.set(task.meta.id, task.meta.regressionConclusions ?? '');
     const moduleName = task.meta.module?.trim() || UNASSIGNED_MODULE;
     for (const testCase of task.testCases) {
       if (!matchesRegressionMode(testCase, mode)) {
@@ -203,13 +211,17 @@ export async function loadRegressionCasesByModule(mode: RegressionMode): Promise
         named.filter(
           (item) => item.module.toLocaleLowerCase('ru') === moduleName.toLocaleLowerCase('ru'),
         ),
+        conclusionsByTask,
       ),
     })),
-    unassigned: groupCasesByTask(unassigned),
+    unassigned: groupCasesByTask(unassigned, conclusionsByTask),
   };
 }
 
-function groupCasesByTask(cases: RegressionCaseItem[]): RegressionTaskGroup[] {
+function groupCasesByTask(
+  cases: RegressionCaseItem[],
+  conclusionsByTask: Map<string, string>,
+): RegressionTaskGroup[] {
   const groups: RegressionTaskGroup[] = [];
   const indexByTask = new Map<string, number>();
   for (const item of cases) {
@@ -221,6 +233,7 @@ function groupCasesByTask(cases: RegressionCaseItem[]): RegressionTaskGroup[] {
         taskName: item.taskName,
         taskShortLabel: item.taskShortLabel,
         taskFilePath: item.taskFilePath,
+        conclusions: conclusionsByTask.get(item.taskId) ?? '',
         cases: [item],
       });
       continue;

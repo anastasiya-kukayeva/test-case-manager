@@ -33,12 +33,17 @@ import { regressionCaseLabel } from '@/application/regression/regressionCaseLabe
 import { regressionCaseMatches } from '@/application/regression/regressionSearch';
 import { exportActions } from '@/application/export/exportActions';
 import {
+  joinRegressionConclusions,
+  saveRegressionConclusions,
+} from '@/application/regression/regressionConclusions';
+import {
   regressionReportImportActions,
   type RegressionImportTaskRef,
 } from '@/application/import/regressionReportImportActions';
 import { projectActions } from '@/application/project/projectActions';
 import { testCaseActions } from '@/application/testCases/testCaseActions';
 import { DuplicateTestCaseModal } from '@/components/testCases/DuplicateTestCaseModal';
+import { RegressionConclusionsField } from '@/components/testCases/RegressionConclusionsField';
 import { RegressionSearchField } from '@/components/testCases/RegressionSearchField';
 import {
   TestCasesListTable,
@@ -147,6 +152,10 @@ export function RegressionScopeCasesPage() {
   const [exporting, setExporting] = useState<'regression' | 'rollback' | null>(null);
   const [importing, setImporting] = useState(false);
   const [leavingIds, setLeavingIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [conclusionsState, setConclusionsState] = useState<{
+    key: string;
+    draft: string | null;
+  }>({ key: '', draft: null });
   const hasLoadedRef = useRef(false);
   const hiddenIdsRef = useRef(new Set<string>());
   const leaveTimersRef = useRef(new Map<string, number>());
@@ -233,6 +242,58 @@ export function RegressionScopeCasesPage() {
     };
   }, [groups, isModule, isTask, scopeId]);
 
+  const taskGroup = useMemo(() => {
+    if (!isTask) {
+      return null;
+    }
+    return (
+      [...groups.modules.flatMap((item) => item.tasks), ...groups.unassigned].find(
+        (item) => item.taskId === scopeId,
+      ) ?? null
+    );
+  }, [groups, isTask, scopeId]);
+
+  const conclusionsKey = isTask ? scopeId : '';
+  if (conclusionsState.key !== conclusionsKey) {
+    setConclusionsState({ key: conclusionsKey, draft: null });
+  }
+  const loadedConclusions = taskGroup?.conclusions ?? '';
+  const conclusionsValue =
+    conclusionsState.key === conclusionsKey
+      ? (conclusionsState.draft ?? loadedConclusions)
+      : loadedConclusions;
+
+  const rememberConclusions = (taskId: string, value: string) => {
+    setGroups((current) => ({
+      modules: current.modules.map((moduleGroup) => ({
+        ...moduleGroup,
+        tasks: moduleGroup.tasks.map((task) =>
+          task.taskId === taskId ? { ...task, conclusions: value } : task,
+        ),
+      })),
+      unassigned: current.unassigned.map((task) =>
+        task.taskId === taskId ? { ...task, conclusions: value } : task,
+      ),
+    }));
+    setConclusionsState({ key: conclusionsKey, draft: null });
+  };
+
+  const persistConclusions = async (value: string) => {
+    const next = value.trim();
+    if (!taskGroup || next === (taskGroup.conclusions ?? '').trim()) {
+      setConclusionsState({ key: conclusionsKey, draft: null });
+      return;
+    }
+    const saved = await saveRegressionConclusions({
+      taskId: taskGroup.taskId,
+      taskFilePath: taskGroup.taskFilePath,
+      conclusions: next,
+    });
+    if (saved) {
+      rememberConclusions(taskGroup.taskId, next);
+    }
+  };
+
   const rows = useMemo(
     () => toDisplayRows(selection.cases, selection.showSource, searchQuery),
     [selection.cases, selection.showSource, searchQuery],
@@ -311,6 +372,7 @@ export function RegressionScopeCasesPage() {
         tasks: importTargets(),
       });
       if (imported) {
+        setConclusionsState({ key: conclusionsKey, draft: null });
         await reload();
       }
     } finally {
@@ -327,15 +389,22 @@ export function RegressionScopeCasesPage() {
     const environment = directory.environments.find((item) => item.isDefault);
     setExporting(kind);
     try {
-      const marked = (item: {
-        includeInReport: boolean;
-        includeInRollbackReport: boolean;
-      }) =>
+      const marked = (item: { includeInReport: boolean; includeInRollbackReport: boolean }) =>
         kind === 'rollback'
           ? item.includeInRollbackReport !== false
           : item.includeInReport !== false;
       const included = selection.cases.filter(marked);
       const namedCases = included.length > 0 ? included : selection.cases;
+      const conclusions = isTask
+        ? conclusionsValue.trim()
+        : joinRegressionConclusions(
+            [...groups.modules.flatMap((item) => item.tasks), ...groups.unassigned]
+              .filter((task) => namedCases.some((item) => item.taskId === task.taskId))
+              .map((task) => task.conclusions),
+          );
+      if (isTask) {
+        await persistConclusions(conclusions);
+      }
       const taskShortNames: string[] = [];
       const seenTaskNames = new Set<string>();
       for (const item of namedCases) {
@@ -359,6 +428,7 @@ export function RegressionScopeCasesPage() {
           text: regressionCaseLabel(item.goal, item.title),
           html: item.goal?.html,
         })),
+        conclusions,
       });
     } finally {
       setExporting(null);
@@ -696,6 +766,15 @@ export function RegressionScopeCasesPage() {
               emptyText={searchQuery.trim() ? 'Ничего не найдено' : 'Нет кейсов'}
             />
           </Card>
+          {isTask ? (
+            <Card withBorder padding="md" radius="lg">
+              <RegressionConclusionsField
+                value={conclusionsValue}
+                onChange={(value) => setConclusionsState({ key: conclusionsKey, draft: value })}
+                onBlur={(value) => void persistConclusions(value)}
+              />
+            </Card>
+          ) : null}
         </>
       ) : null}
 

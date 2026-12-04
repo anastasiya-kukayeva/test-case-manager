@@ -21,8 +21,10 @@ import {
   REGRESSION_MODE_LABELS,
   type RegressionMode,
 } from '@/application/regression/loadRegressionGroups';
+import { saveRegressionConclusions } from '@/application/regression/regressionConclusions';
 import { testCaseActions } from '@/application/testCases/testCaseActions';
 import { DuplicateTestCaseModal } from '@/components/testCases/DuplicateTestCaseModal';
+import { RegressionConclusionsField } from '@/components/testCases/RegressionConclusionsField';
 import { RegressionSearchField } from '@/components/testCases/RegressionSearchField';
 import {
   TestCasesListTable,
@@ -45,6 +47,19 @@ export function RegressionCasesPage() {
   const current = useProjectStore((state) => state.current);
   const searchQuery = useUiStore((state) => state.regressionSearch);
   const [duplicateSource, setDuplicateSource] = useState<TestCasesListRow | null>(null);
+  const loadedConclusions = current?.document.meta.regressionConclusions ?? '';
+  const conclusionsKey = current?.document.meta.id ?? '';
+  const [conclusionsState, setConclusionsState] = useState<{
+    key: string;
+    draft: string | null;
+  }>({ key: conclusionsKey, draft: null });
+  if (conclusionsState.key !== conclusionsKey) {
+    setConclusionsState({ key: conclusionsKey, draft: null });
+  }
+  const conclusionsValue =
+    conclusionsState.key === conclusionsKey
+      ? (conclusionsState.draft ?? loadedConclusions)
+      : loadedConclusions;
 
   const allRows = useMemo(() => {
     if (!current) {
@@ -155,6 +170,29 @@ export function RegressionCasesPage() {
             testCaseActions.setRegressionFlags(row.id, patch);
           }}
           emptyText={searchQuery.trim() ? 'Ничего не найдено' : 'Нет кейсов для этого списка'}
+        />
+      </Card>
+
+      <Card withBorder padding="md" radius="lg">
+        <RegressionConclusionsField
+          value={conclusionsValue}
+          onChange={(value) => setConclusionsState({ key: conclusionsKey, draft: value })}
+          onBlur={(value) => {
+            const next = value.trim();
+            if (!current || next === (current.document.meta.regressionConclusions ?? '').trim()) {
+              setConclusionsState({ key: conclusionsKey, draft: null });
+              return;
+            }
+            void saveRegressionConclusions({
+              taskId: current.document.meta.id,
+              taskFilePath: current.filePath,
+              conclusions: next,
+            }).then((saved) => {
+              if (saved) {
+                setConclusionsState({ key: conclusionsKey, draft: null });
+              }
+            });
+          }}
         />
       </Card>
 

@@ -8,6 +8,7 @@ export type ParsedRegressionReportCase = {
 };
 
 const DESCRIPTION_HEADER = 'модуль / подраздел';
+const CONCLUSIONS_TITLE = 'выводы и рекомендации';
 
 function decodeHtmlEntities(value: string): string {
   return value
@@ -128,7 +129,9 @@ function findReportTable(html: string): string[][] | null {
     if (!header) {
       continue;
     }
-    const hasDescription = header.some((cell) => normalizeLabel(plainCell(cell)) === DESCRIPTION_HEADER);
+    const hasDescription = header.some(
+      (cell) => normalizeLabel(plainCell(cell)) === DESCRIPTION_HEADER,
+    );
     if (hasDescription) {
       return rows;
     }
@@ -170,4 +173,39 @@ export function parseRegressionReportHtml(html: string): ParsedRegressionReportC
   }
 
   return cases;
+}
+
+function htmlToPlainLines(html: string): string {
+  const withBreaks = html
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/p>/gi, '\n')
+    .replace(/<\/div>/gi, '\n')
+    .replace(/<\/li>/gi, '\n');
+  return stripTags(withBreaks)
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+/**
+ * Text under «Выводы и рекомендации».
+ * Null when the report has no such heading, so import does not clear a saved field.
+ */
+export function parseRegressionReportConclusions(html: string): string | null {
+  const headingRe = /<h[1-6][^>]*>[\s\S]*?<\/h[1-6]>/gi;
+  let found: RegExpExecArray | null;
+  let bodyStart = -1;
+  while ((found = headingRe.exec(html))) {
+    if (normalizeLabel(plainCell(found[0])) === CONCLUSIONS_TITLE) {
+      bodyStart = found.index + found[0].length;
+      break;
+    }
+  }
+  if (bodyStart < 0) {
+    return null;
+  }
+  const rest = html.slice(bodyStart);
+  const nextHeading = rest.search(/<h[1-6][^>]*>/i);
+  const body = nextHeading >= 0 ? rest.slice(0, nextHeading) : rest;
+  return htmlToPlainLines(body);
 }

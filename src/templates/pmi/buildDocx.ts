@@ -490,6 +490,7 @@ export async function buildTestCaseDocx(context: {
         generalProvisions: '',
         functionalRequirements: { html: '', plainText: '' },
         risksAndLimitations: { html: '', plainText: '' },
+        regressionConclusions: '',
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       },

@@ -46,10 +46,24 @@ export function shortNamesFromReportFile(filePath: string): string[] {
     .filter(Boolean);
 }
 
-function chooseTask(
+function narrowPool(
+  pool: RegressionImportTaskRef[],
+  matches: RegressionImportTaskRef[],
+): RegressionImportTaskRef[] {
+  return matches.length > 0 ? matches : pool;
+}
+
+/**
+ * Pick the task that should receive a report row.
+ * Application and module are both applied. A name from the report that matches
+ * no task is ignored, so a project code in the bold prefix does not block the module.
+ * If several tasks of one module remain, the open task wins, then the only task.
+ */
+export function chooseRegressionImportTask(
   row: ParsedRegressionReportCase,
   tasks: RegressionImportTaskRef[],
   fileShortNames: string[],
+  isOpen: (task: RegressionImportTaskRef) => boolean = () => false,
 ): RegressionImportTaskRef | null {
   if (tasks.length === 0) {
     return null;
@@ -64,28 +78,36 @@ function chooseTask(
     if (byApplication.length === 1) {
       return byApplication[0] ?? null;
     }
-    if (byApplication.length > 1) {
-      pool = byApplication;
-    }
-  } else if (row.moduleName) {
-    const byName = pool.filter(
-      (task) => sameName(task.application, row.moduleName) || sameName(task.module, row.moduleName),
+    pool = narrowPool(pool, byApplication);
+  }
+  if (row.moduleName) {
+    const byModule = pool.filter(
+      (task) => sameName(task.module, row.moduleName) || sameName(task.application, row.moduleName),
     );
-    if (byName.length === 1) {
-      return byName[0] ?? null;
+    if (byModule.length === 1) {
+      return byModule[0] ?? null;
     }
-    if (byName.length > 1) {
-      pool = byName;
-    }
+    pool = narrowPool(pool, byModule);
   }
 
   if (fileShortNames.length === 1) {
-    const byShortName = pool.filter((task) => sameName(task.taskShortLabel, fileShortNames[0] ?? ''));
+    const byShortName = pool.filter((task) =>
+      sameName(task.taskShortLabel, fileShortNames[0] ?? ''),
+    );
     if (byShortName.length === 1) {
       return byShortName[0] ?? null;
     }
+    pool = narrowPool(pool, byShortName);
   }
 
+  const open = pool.find((task) => isOpen(task));
+  if (open) {
+    return open;
+  }
+  const sameModule = new Set(pool.map((task) => task.module.trim().toLocaleLowerCase('ru')));
+  if (pool.length > 0 && sameModule.size === 1) {
+    return pool[0] ?? null;
+  }
   return null;
 }
 
@@ -133,10 +155,24 @@ function isCurrentTask(target: RegressionImportTaskRef): boolean {
   );
 }
 
+function withConclusions(document: TaskDocument, conclusions: string | null): TaskDocument {
+  if (conclusions === null) {
+    return document;
+  }
+  return {
+    ...document,
+    meta: {
+      ...document.meta,
+      regressionConclusions: conclusions,
+    },
+  };
+}
+
 async function appendToTask(
   target: RegressionImportTaskRef,
   rows: ParsedRegressionReportCase[],
   mode: RegressionMode,
+  conclusions: string | null,
 ): Promise<void> {
   const created = rows.map((row) => caseFromRow(row, mode));
   if (isCurrentTask(target)) {
@@ -145,7 +181,7 @@ async function appendToTask(
       throw new AppError('NOT_FOUND', 'Задача больше не открыта');
     }
     useProjectStore.getState().updateDocument({
-      ...current.document,
+      ...withConclusions(current.document, conclusions),
       testCases: appendRegressionOnlyCases(current.document.testCases, created),
     });
     const saved = await projectActions.save({ silent: true });
@@ -166,10 +202,11 @@ async function appendToTask(
   }
 
   const opened = await projectFileService.openFromPath(target.taskFilePath);
+  const base = withConclusions(opened.document, conclusions);
   const document: TaskDocument = {
-    ...opened.document,
+    ...base,
     meta: {
-      ...opened.document.meta,
+      ...base.meta,
       updatedAt: new Date().toISOString(),
     },
     testCases: appendRegressionOnlyCases(opened.document.testCases, created),
@@ -180,8 +217,8 @@ async function appendToTask(
 export const regressionReportImportActions = {
   /**
    * Open a regression-report Word file and append a test case for each table row.
-   * On a task screen every row goes into that task. On a module screen each row
-   * goes to the task with the same application.
+   * On a task screen every row goes into that task. On a module screen a row
+   * goes to the matching task, or to the open task when several share the module.
    */
   async importReport(args: {
     mode: RegressionMode;
@@ -214,7 +251,8 @@ export const regressionReportImportActions = {
       }
 
       const { base64 } = await api.file.readBinary(filePath);
-      const parsed = await importRegressionReportFromDocxBase64(base64);
+      const importedReport = await importRegressionReportFromDocxBase64(base64);
+      const parsed = importedReport.cases;
       if (parsed.length === 0) {
         throw new AppError(
           'VALIDATION',
@@ -223,10 +261,15 @@ export const regressionReportImportActions = {
       }
 
       const fileShortNames = shortNamesFromReportFile(filePath);
-      const buckets = new Map<string, { task: RegressionImportTaskRef; rows: ParsedRegressionReportCase[] }>();
+      const buckets = new Map<
+        string,
+        { task: RegressionImportTaskRef; rows: ParsedRegressionReportCase[] }
+      >();
       const unmatched: ParsedRegressionReportCase[] = [];
       for (const row of parsed) {
-        const task = args.singleTask ? (args.tasks[0] ?? null) : chooseTask(row, args.tasks, fileShortNames);
+        const task = args.singleTask
+          ? (args.tasks[0] ?? null)
+          : chooseRegressionImportTask(row, args.tasks, fileShortNames, isCurrentTask);
         if (!task) {
           unmatched.push(row);
           continue;
@@ -251,10 +294,15 @@ export const regressionReportImportActions = {
       const currentGroup = groups.find((group) => isCurrentTask(group.task));
       const otherGroups = groups.filter((group) => group !== currentGroup);
       for (const group of otherGroups) {
-        await appendToTask(group.task, group.rows, args.mode);
+        await appendToTask(group.task, group.rows, args.mode, importedReport.conclusions);
       }
       if (currentGroup) {
-        await appendToTask(currentGroup.task, currentGroup.rows, args.mode);
+        await appendToTask(
+          currentGroup.task,
+          currentGroup.rows,
+          args.mode,
+          importedReport.conclusions,
+        );
       }
 
       const taskCount = groups.length;

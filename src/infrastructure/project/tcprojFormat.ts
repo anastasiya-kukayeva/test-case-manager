@@ -102,7 +102,10 @@ function parseRichText(value: unknown): RichTextContent {
       typeof value.plainText === 'string'
         ? value.plainText
         : html
-          ? html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+          ? html
+              .replace(/<[^>]+>/g, ' ')
+              .replace(/\s+/g, ' ')
+              .trim()
           : '';
     return { html, plainText };
   }
@@ -210,10 +213,11 @@ export function validateTaskDocument(value: unknown): TaskDocument {
       application: typeof meta.application === 'string' ? meta.application : '',
       module: typeof meta.module === 'string' ? meta.module : '',
       testGoal: parseRichText(meta.testGoal),
-      generalProvisions:
-        typeof meta.generalProvisions === 'string' ? meta.generalProvisions : '',
+      generalProvisions: typeof meta.generalProvisions === 'string' ? meta.generalProvisions : '',
       functionalRequirements: parseRichText(meta.functionalRequirements),
       risksAndLimitations: parseRichText(meta.risksAndLimitations),
+      regressionConclusions:
+        typeof meta.regressionConclusions === 'string' ? meta.regressionConclusions : '',
       createdAt: String(meta.createdAt),
       updatedAt: String(meta.updatedAt),
       parentTaskId:
@@ -226,8 +230,7 @@ export function validateTaskDocument(value: unknown): TaskDocument {
       ...testCase,
       author: typeof testCase.author === 'string' ? testCase.author : '',
       developer: typeof testCase.developer === 'string' ? testCase.developer : '',
-      businessAnalyst:
-        typeof testCase.businessAnalyst === 'string' ? testCase.businessAnalyst : '',
+      businessAnalyst: typeof testCase.businessAnalyst === 'string' ? testCase.businessAnalyst : '',
       steps: normalizeStepsContent((testCase as { steps?: unknown }).steps),
       psiSteps: parsePsiSteps((testCase as { psiSteps?: unknown }).psiSteps),
       psiResults: parsePsiResults((testCase as { psiResults?: unknown }).psiResults),

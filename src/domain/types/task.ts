@@ -52,6 +52,8 @@ export type TaskMeta = {
   functionalRequirements: RichTextContent;
   /** Риски и ограничения — rich text со списками */
   risksAndLimitations: RichTextContent;
+  /** Текст раздела «Выводы и рекомендации» в отчёте регресса и отчёте отката. */
+  regressionConclusions: string;
   createdAt: string;
   updatedAt: string;
   /** Parent task id when this task is nested under another */

@@ -34,6 +34,7 @@ describe('serializeTaskDocument / parseTaskFileContent', () => {
     expect(parsed.meta.id).toBe('task-1');
     expect(parsed.meta.name).toBe('Оплата');
     expect(parsed.meta.parentTaskId).toBe('parent');
+    expect(parsed.meta.regressionConclusions).toBe('');
     expect(parsed.testCases.map((item) => [item.id, item.number, item.title])).toEqual([
       ['case-1', '4', 'Успешная оплата'],
     ]);

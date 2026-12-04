@@ -70,6 +70,8 @@ export type RegressionReportHeader = {
   kind?: RegressionReportKind;
   /** Cases marked for this report. */
   cases: RegressionReportCase[];
+  /** Text under «Выводы и рекомендации». Empty leaves the heading without a body. */
+  conclusions?: string;
 };
 
 function run(
@@ -102,10 +104,7 @@ export function regressionReportFileName(
   kind: RegressionReportKind = 'regression',
 ): string {
   const task = taskShortName.trim() || 'Без названия';
-  const prefix =
-    kind === 'rollback'
-      ? 'Отчет отката доработок'
-      : 'Регрессионный отчет';
+  const prefix = kind === 'rollback' ? 'Отчет отката доработок' : 'Регрессионный отчет';
   return `${prefix} - ${task} за ${formatConductedAt(conductedAt)}`;
 }
 
@@ -226,6 +225,14 @@ const BUG_SUMMARY_LINES = [
   ' - Trivial/UI: 0',
 ] as const;
 
+function conclusionsParagraphs(text: string | undefined): Paragraph[] {
+  const lines = (text ?? '').replace(/\r\n/g, '\n').split('\n');
+  if (lines.every((line) => line.trim() === '')) {
+    return [];
+  }
+  return lines.map((line) => bodyParagraph(line));
+}
+
 function bugSummaryParagraphs(): Paragraph[] {
   return [
     new Paragraph({ spacing: { before: 200 }, children: [] }),
@@ -314,6 +321,7 @@ export async function buildRegressionReportDocx(
       spacing: { before: 360, after: 160 },
       children: [run(REGRESSION_REPORT_CONCLUSIONS_TITLE, { bold: true, size: SIZE_TITLE })],
     }),
+    ...conclusionsParagraphs(header.conclusions),
   ];
 
   const doc = new Document({

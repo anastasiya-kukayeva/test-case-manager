@@ -1,6 +1,6 @@
 # Карта репозитория
 
-Проверено: 2026-10-15
+Проверено: 2026-12-04
 
 Если сегодняшняя дата больше этой даты на месяц или дольше, сверка обязательна до опоры на карту:
 
@@ -44,7 +44,8 @@
 | CRUD, порядок, нумерация кейсов | `src/application/testCases/testCaseActions.ts`, `src/application/testCases/renumberTestCases.ts`, `src/stores/useProjectStore.ts` |
 | Открытие, сохранение, «Сохранить как» | `src/application/project/projectActions.ts`, `src/infrastructure/project/projectFileService.ts`, `src/infrastructure/project/tcprojFormat.ts` |
 | Автосохранение и recovery | `src/hooks/useProjectAutosave.ts`, `src/infrastructure/project/recoveryService.ts`, `src/components/project/RecoveryModal.tsx` |
-| Экспорт ПМИ в Word | `src/application/export/exportActions.ts`, `src/infrastructure/export/docxExportService.ts`, `src/infrastructure/export/exportUtils.ts` |
+| Экспорт ПМИ в Word | `src/application/export/exportActions.ts`, `src/infrastructure/export/docxExportService.ts`, `src/infrastructure/export/exportUtils.ts`, шаблон — `src/templates/pmi/` |
+| Экспорт ПСИ из нескольких задач | `src/pages/PsiExportPage.tsx`, `src/application/export/loadPsiExportGroups.ts`, `src/templates/psi/` |
 | Отчёт регресса в Word | `src/infrastructure/export/regressionReportDocx.ts` |
 | Импорт из Word | `src/application/import/wordImportActions.ts`, `src/infrastructure/import/docxImportService.ts`, `src/infrastructure/import/parsePmiWordHtml.ts`; кнопка — `src/components/testCases/ImportWordTestCasesButton.tsx` |
 | Импорт отчёта регресса | `src/application/import/regressionReportImportActions.ts`, `src/infrastructure/import/regressionReportImportService.ts`, `src/infrastructure/import/parseRegressionReportHtml.ts` |
@@ -78,6 +79,7 @@
 | `/` | `HomePage` | Главная |
 | `/applications` | `ApplicationsPage` | Приложения |
 | `/tasks` | `TasksListPage` | Задачи |
+| `/tasks/psi-export` | `PsiExportPage` | выгрузка ПСИ из нескольких задач |
 | `/tasks/current` | `TaskDetailPage` | карточка открытой задачи |
 | `/tasks/test-cases` | `TestCasesPage` | кейсы открытой задачи |
 | `/tasks/test-cases/:id` | `TestCaseEditorPage` | редактор |
@@ -108,11 +110,13 @@ src/
   main.tsx                корень React, Mantine
   application/
     applications/         группы задач по приложениям
+    directory/            переименование имён справочника в задачах
     errors/               AppError, тосты
     export/               сценарий экспорта и тост «файл сохранён»
     import/               сценарии импорта Word и отчёта регресса
     project/              открытие, сохранение, иерархия задач
-    regression/           группы регресса и поиск
+    regression/           группы регресса, выводы, поиск
+    workspace/            каталог задач на диске
     settings/             запись настроек
     testCases/            CRUD, фильтры, нумерация, маппер формы
     text/                 русская типографика
@@ -136,7 +140,9 @@ src/
     import/               разбор Word
     project/              *.tctask, recovery
     storage/              обёртка electron-store и ключи
+    workspace/            каталог задач в папке
   layouts/                AppLayout, Header, Sidebar, Footer
+  templates/              сборка DOCX ПМИ и ПСИ
   pages/                  по одному экрану на файл
   providers/              провайдеры и bootstrap
   routes/                 paths + AppRouter

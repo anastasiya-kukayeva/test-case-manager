@@ -23,7 +23,10 @@ export function normalizeStepsContent(value: unknown): RichTextContent {
       const plainText =
         typeof record.plainText === 'string'
           ? record.plainText
-          : html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+          : html
+              .replace(/<[^>]+>/g, ' ')
+              .replace(/\s+/g, ' ')
+              .trim();
       return { html, plainText };
     }
   }
@@ -40,10 +43,8 @@ export function normalizeStepsContent(value: unknown): RichTextContent {
         }
         const step = raw as Record<string, unknown>;
         const action = typeof step.action === 'string' ? step.action.trim() : '';
-        const expected =
-          typeof step.expectedResult === 'string' ? step.expectedResult.trim() : '';
-        const actual =
-          typeof step.actualResult === 'string' ? step.actualResult.trim() : '';
+        const expected = typeof step.expectedResult === 'string' ? step.expectedResult.trim() : '';
+        const actual = typeof step.actualResult === 'string' ? step.actualResult.trim() : '';
         const comment = typeof step.comment === 'string' ? step.comment.trim() : '';
         const parts = [action];
         if (expected) {
@@ -130,6 +131,7 @@ export function createTaskMeta(partial?: Partial<ProjectMeta>): ProjectMeta {
     generalProvisions: partial?.generalProvisions ?? '',
     functionalRequirements: partial?.functionalRequirements ?? createEmptyRichText(),
     risksAndLimitations: partial?.risksAndLimitations ?? createEmptyRichText(),
+    regressionConclusions: partial?.regressionConclusions ?? '',
     createdAt: partial?.createdAt ?? now,
     updatedAt: partial?.updatedAt ?? now,
     parentTaskId: partial?.parentTaskId ?? null,
