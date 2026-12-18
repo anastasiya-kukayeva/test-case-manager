@@ -108,6 +108,8 @@ export function createEmptyTestCase(partial?: Partial<TestCase>): TestCase {
     includeInRegression: partial?.includeInRegression ?? false,
     includeInTaskRegression: partial?.includeInTaskRegression ?? false,
     regressionOnly: partial?.regressionOnly ?? false,
+    xrayIssueId: partial?.xrayIssueId,
+    xrayIssueKey: partial?.xrayIssueKey,
     createdAt: partial?.createdAt ?? now,
     updatedAt: partial?.updatedAt ?? now,
   };
@@ -121,6 +123,7 @@ export function createTaskMeta(partial?: Partial<ProjectMeta>): ProjectMeta {
     name: partial?.name ?? 'Новая задача',
     shortName: partial?.shortName ?? '',
     releaseNumber: partial?.releaseNumber ?? '',
+    xrayTaskName: partial?.xrayTaskName ?? '',
     description: partial?.description ?? '',
     author: partial?.author ?? '',
     testObject: partial?.testObject ?? '',

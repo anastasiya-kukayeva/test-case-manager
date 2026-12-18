@@ -32,6 +32,8 @@ export type TaskMeta = {
   shortName: string;
   /** Release number shown on the Word title page */
   releaseNumber: string;
+  /** Folder name in the Xray Test Repository for this task's test cases */
+  xrayTaskName: string;
   /** @deprecated kept for backward compatibility with older *.tctask files */
   description: string;
   /** @deprecated kept for backward compatibility with older *.tctask files */

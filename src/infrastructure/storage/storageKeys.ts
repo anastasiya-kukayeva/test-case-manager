@@ -9,6 +9,7 @@ export const StorageKeys = {
   DIRECTORY_MODULES: 'directoryModules',
   DIRECTORY_ENVIRONMENTS: 'directoryEnvironments',
   DIRECTORY_APPLICATIONS_SEEDED: 'directoryApplicationsSeeded',
+  XRAY_CONNECTION: 'xrayConnection',
 } as const;
 
 export type StorageKey = (typeof StorageKeys)[keyof typeof StorageKeys];

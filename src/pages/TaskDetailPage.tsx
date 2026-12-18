@@ -231,6 +231,17 @@ export function TaskDetailPage() {
               }}
               maxLength={80}
             />
+            <TextInput
+              label="Название задачи в Xray"
+              description="Папка в Xray, в которую попадут тест-кейсы этой задачи"
+              placeholder="Например: Счёт на оплату"
+              value={current.document.meta.xrayTaskName ?? ''}
+              onChange={(event) => {
+                const value = event.currentTarget?.value ?? event.target?.value ?? '';
+                updateProjectMeta({ xrayTaskName: value });
+              }}
+              maxLength={255}
+            />
             <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
               <DirectoryApplicationSelect
                 value={current.document.meta.application ?? ''}

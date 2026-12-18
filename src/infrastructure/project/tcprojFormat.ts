@@ -152,6 +152,10 @@ function parsePsiResults(value: unknown): PsiResultItem[] {
   });
 }
 
+function optionalLink(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
+}
+
 function parseNamedLinks(value: unknown): NamedLink[] {
   if (!Array.isArray(value)) {
     return [];
@@ -206,6 +210,7 @@ export function validateTaskDocument(value: unknown): TaskDocument {
       name: String(meta.name),
       shortName: typeof meta.shortName === 'string' ? meta.shortName : '',
       releaseNumber: typeof meta.releaseNumber === 'string' ? meta.releaseNumber : '',
+      xrayTaskName: typeof meta.xrayTaskName === 'string' ? meta.xrayTaskName : '',
       description: typeof meta.description === 'string' ? meta.description : '',
       author: typeof meta.author === 'string' ? meta.author : '',
       testObject: typeof meta.testObject === 'string' ? meta.testObject : '',
@@ -239,6 +244,8 @@ export function validateTaskDocument(value: unknown): TaskDocument {
       includeInRegression: testCase.includeInRegression === true,
       includeInTaskRegression: testCase.includeInTaskRegression === true,
       regressionOnly: testCase.regressionOnly === true,
+      xrayIssueId: optionalLink(testCase.xrayIssueId),
+      xrayIssueKey: optionalLink(testCase.xrayIssueKey),
     })),
   };
 }

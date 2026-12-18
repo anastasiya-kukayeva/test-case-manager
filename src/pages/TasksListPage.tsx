@@ -286,6 +286,13 @@ export function TasksListPage() {
             >
               Выгрузка ПСИ из нескольких задач
             </Button>
+            <Button
+              variant="default"
+              leftSection={<IconFileExport size={16} />}
+              onClick={() => void navigate(AppRoutes.xrayExport)}
+            >
+              Выгрузка ПМИ в Xray
+            </Button>
             <Button leftSection={<IconPlus size={16} />} onClick={() => setCreateOpened(true)}>
               Новая задача
             </Button>

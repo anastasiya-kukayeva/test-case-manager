@@ -1,8 +1,8 @@
-import { Alert, Button, Stack, Text, Title } from '@mantine/core';
+import { Alert, Anchor, Button, Stack, Text, Title } from '@mantine/core';
 import { IconArrowLeft, IconInfoCircle } from '@tabler/icons-react';
-import { useCallback, useMemo, useRef, useEffect } from 'react';
+import { useCallback, useMemo, useRef, useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { notifySuccess } from '@/application/errors/errorHandler';
+import { notifyError, notifySuccess } from '@/application/errors/errorHandler';
 import { projectActions } from '@/application/project/projectActions';
 import { formValuesToTestCasePatch } from '@/application/testCases/testCaseFormMapper';
 import { TestCaseEditorForm } from '@/components/editor/TestCaseEditorForm';
@@ -10,6 +10,7 @@ import type { TestCaseEditorFormValues } from '@/domain/schemas/testCaseSchema';
 import { isRegressionMode, type RegressionMode } from '@/application/regression/loadRegressionGroups';
 import { AppRoutes, regressionBrowsePath } from '@/routes/paths';
 import { useProjectStore } from '@/stores/useProjectStore';
+import { xrayConnectionStorage } from '@/infrastructure/xray/xrayConnectionStorage';
 import { resolveTemplateId } from '@/templates/registry';
 
 export function TestCaseEditorPage() {
@@ -28,6 +29,7 @@ export function TestCaseEditorPage() {
   const updateTestCase = useProjectStore((state) => state.updateTestCase);
   const flushRef = useRef<(() => void) | null>(null);
   const leavingRef = useRef(false);
+  const [jiraBaseUrl, setJiraBaseUrl] = useState('');
 
   const testCase = useMemo(
     () => current?.document.testCases.find((item) => item.id === id) ?? null,
@@ -60,6 +62,31 @@ export function TestCaseEditorPage() {
       leavingRef.current = false;
     }
   }, [navigate, listRoute]);
+
+  useEffect(() => {
+    void xrayConnectionStorage.load().then((connection) => {
+      setJiraBaseUrl(connection.baseUrl.trim());
+    }).catch(() => {
+      setJiraBaseUrl('');
+    });
+  }, []);
+
+  const openXrayIssue = () => {
+    if (!testCase?.xrayIssueKey || !jiraBaseUrl) {
+      return;
+    }
+    const url = `${jiraBaseUrl.replace(/\/$/, '')}/browse/${testCase.xrayIssueKey}`;
+    const openExternal = window.electronAPI?.shell.openExternal;
+    if (!openExternal) {
+      window.open(url, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    void openExternal(url).then((message) => {
+      if (message) {
+        notifyError(new Error(message));
+      }
+    });
+  };
 
   // Flush + save when leaving via sidebar / route change (not only the Back button).
   useEffect(() => {
@@ -108,6 +135,12 @@ export function TestCaseEditorPage() {
       >
         Назад к списку
       </Button>
+
+      {testCase.xrayIssueKey ? (
+        <Anchor component="button" type="button" onClick={openXrayIssue}>
+          {testCase.xrayIssueKey}
+        </Anchor>
+      ) : null}
 
       <TestCaseEditorForm
         key={testCase.id}

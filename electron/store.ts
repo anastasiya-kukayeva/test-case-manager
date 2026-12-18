@@ -45,6 +45,7 @@ export type ElectronStoreSchema = {
     createdAt: string;
   }>;
   directoryApplicationsSeeded: boolean;
+  xrayConnection: Record<string, unknown> | null;
 };
 
 const defaultSettings = {
@@ -84,5 +85,6 @@ export const electronStore = new Store<ElectronStoreSchema>({
     directoryModules: [],
     directoryEnvironments: [],
     directoryApplicationsSeeded: false,
+    xrayConnection: null,
   },
 });

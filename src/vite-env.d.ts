@@ -50,6 +50,10 @@ export type ElectronApi = {
   };
   shell: {
     openPath: (filePath: string) => Promise<string>;
+    openExternal: (url: string) => Promise<string>;
+  };
+  xray: {
+    call: (request: { action: string; connection?: unknown; test?: unknown }) => Promise<unknown>;
   };
 };
 

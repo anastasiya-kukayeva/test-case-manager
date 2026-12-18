@@ -54,6 +54,10 @@ export type TestCase = {
   includeInTaskRegression: boolean;
   /** Imported from a regression report: shown on the regression pages only. */
   regressionOnly?: boolean;
+  /** Xray Test issue id after a successful export. */
+  xrayIssueId?: string;
+  /** Xray Test issue key, for example CALC-123. */
+  xrayIssueKey?: string;
   createdAt: string;
   updatedAt: string;
 };

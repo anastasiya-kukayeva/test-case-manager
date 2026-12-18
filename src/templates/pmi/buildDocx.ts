@@ -480,6 +480,7 @@ export async function buildTestCaseDocx(context: {
         name: context.taskName,
         shortName: '',
         releaseNumber: '',
+        xrayTaskName: '',
         description: '',
         author: '',
         testObject: '',

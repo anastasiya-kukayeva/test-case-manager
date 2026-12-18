@@ -23,8 +23,17 @@ describe('serializeTaskDocument / parseTaskFileContent', () => {
         id: 'task-1',
         name: 'Оплата',
         parentTaskId: ' parent ',
+        xrayTaskName: 'Счёт на оплату',
       },
-      testCases: [createEmptyTestCase({ id: 'case-1', number: '4', title: 'Успешная оплата' })],
+      testCases: [
+        createEmptyTestCase({
+          id: 'case-1',
+          number: '4',
+          title: 'Успешная оплата',
+          xrayIssueId: '10001',
+          xrayIssueKey: 'CALC-4',
+        }),
+      ],
     });
 
     const serialized = serializeTaskDocument(source);
@@ -34,6 +43,9 @@ describe('serializeTaskDocument / parseTaskFileContent', () => {
     expect(parsed.meta.id).toBe('task-1');
     expect(parsed.meta.name).toBe('Оплата');
     expect(parsed.meta.parentTaskId).toBe('parent');
+    expect(parsed.meta.xrayTaskName).toBe('Счёт на оплату');
+    expect(parsed.testCases[0]?.xrayIssueId).toBe('10001');
+    expect(parsed.testCases[0]?.xrayIssueKey).toBe('CALC-4');
     expect(parsed.meta.regressionConclusions).toBe('');
     expect(parsed.testCases.map((item) => [item.id, item.number, item.title])).toEqual([
       ['case-1', '4', 'Успешная оплата'],

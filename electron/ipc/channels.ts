@@ -15,6 +15,8 @@ export const IpcChannels = {
   FILE_ENSURE_DIR: 'file:ensure-dir',
   FILE_LIST_TASKS: 'file:list-tasks',
   SHELL_OPEN_PATH: 'shell:open-path',
+  SHELL_OPEN_EXTERNAL: 'shell:open-external',
+  XRAY_CALL: 'xray:call',
 } as const;
 
 export type IpcChannel = (typeof IpcChannels)[keyof typeof IpcChannels];

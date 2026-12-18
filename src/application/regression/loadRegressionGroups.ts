@@ -66,7 +66,14 @@ export type RegressionCasesByModule = {
 };
 
 type LoadedTask = {
-  meta: { id: string; name: string; shortName?: string; application?: string; module?: string };
+  meta: {
+    id: string;
+    name: string;
+    shortName?: string;
+    application?: string;
+    module?: string;
+    regressionConclusions?: string;
+  };
   filePath: string | null;
   testCases: TestCase[];
 };

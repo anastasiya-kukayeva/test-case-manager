@@ -43,6 +43,11 @@ export type ElectronApi = {
   shell: {
     /** Opens the file with the OS default app. Returns error message or empty string. */
     openPath: (filePath: string) => Promise<string>;
+    /** Opens an http(s) URL in the browser. Returns an error message or empty string. */
+    openExternal: (url: string) => Promise<string>;
+  };
+  xray: {
+    call: (request: { action: string; connection?: unknown; test?: unknown }) => Promise<unknown>;
   };
 };
 
@@ -88,6 +93,11 @@ const electronApi: ElectronApi = {
   shell: {
     openPath: (filePath) =>
       ipcRenderer.invoke(IpcChannels.SHELL_OPEN_PATH, filePath) as Promise<string>,
+    openExternal: (url) =>
+      ipcRenderer.invoke(IpcChannels.SHELL_OPEN_EXTERNAL, url) as Promise<string>,
+  },
+  xray: {
+    call: (request) => ipcRenderer.invoke(IpcChannels.XRAY_CALL, request) as Promise<unknown>,
   },
 };
 

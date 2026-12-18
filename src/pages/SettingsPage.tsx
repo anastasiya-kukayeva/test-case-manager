@@ -23,6 +23,7 @@ import { useEffect, useState } from 'react';
 import { notifySuccess } from '@/application/errors/errorHandler';
 import { settingsActions } from '@/application/settings/settingsActions';
 import type { HotkeySettings } from '@/domain/types';
+import { XrayConnectionCard } from '@/components/settings/XrayConnectionCard';
 import { useColorSchemePreference } from '@/hooks/useColorSchemePreference';
 import { useAppStore } from '@/stores/useAppStore';
 import { HOTKEY_FIELD_LABELS } from '@/utils/hotkeys';
@@ -75,7 +76,7 @@ export function SettingsPage() {
       <div>
         <Title order={2}>Настройки</Title>
         <Text c="dimmed" mt="xs">
-          Тема, хранение задач, автосохранение, экспорт и горячие клавиши.
+          Тема, хранение задач, автосохранение, экспорт, Xray и горячие клавиши.
         </Text>
       </div>
 
@@ -259,6 +260,8 @@ export function SettingsPage() {
           </Group>
         </Stack>
       </Card>
+
+      <XrayConnectionCard />
 
       <Card withBorder padding="lg" radius="md">
         <Stack gap="sm">

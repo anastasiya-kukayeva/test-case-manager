@@ -11,6 +11,12 @@ import {
 } from './channels';
 import { electronStore, type ElectronStoreSchema } from '../store';
 import { listWorkspaceTasks } from '../workspaceTasks';
+import {
+  createXrayManualTest,
+  parseXrayConnection,
+  probeXray,
+  type XrayCreateTestRequest,
+} from '../xray/xrayClient';
 
 function getBrowserWindowFromEvent(event: Electron.IpcMainInvokeEvent): BrowserWindow | null {
   return BrowserWindow.fromWebContents(event.sender);
@@ -148,4 +154,53 @@ export function registerIpcHandlers(): void {
     // Returns empty string on success, or an error message.
     return shell.openPath(filePath);
   });
+
+  ipcMain.handle(IpcChannels.SHELL_OPEN_EXTERNAL, async (_event, url: string) => {
+    if (typeof url !== 'string' || !/^https?:\/\//i.test(url.trim())) {
+      return 'Ссылка должна начинаться с http:// или https://';
+    }
+    await shell.openExternal(url.trim());
+    return '';
+  });
+
+  ipcMain.handle(IpcChannels.XRAY_CALL, async (_event, request: { action?: string; connection?: unknown; test?: unknown }) => {
+    if (request?.action === 'probe') {
+      return probeXray(parseXrayConnection(request.connection));
+    }
+    if (request?.action === 'createManualTest') {
+      const stored = electronStore.get('xrayConnection');
+      return createXrayManualTest(parseXrayConnection(stored), parseCreateTest(request.test));
+    }
+    throw new Error('Неизвестная операция Xray');
+  });
+}
+
+function parseCreateTest(value: unknown): XrayCreateTestRequest {
+  if (!value || typeof value !== 'object') {
+    throw new Error('Пустой запрос на создание теста');
+  }
+  const record = value as Record<string, unknown>;
+  const steps = Array.isArray(record.steps)
+    ? record.steps.flatMap((item) => {
+        if (!item || typeof item !== 'object') {
+          return [];
+        }
+        const step = item as Record<string, unknown>;
+        return [
+          {
+            action: typeof step.action === 'string' ? step.action : '',
+            data: typeof step.data === 'string' ? step.data : '',
+            result: typeof step.result === 'string' ? step.result : '',
+          },
+        ];
+      })
+    : [];
+  return {
+    projectKey: typeof record.projectKey === 'string' ? record.projectKey : '',
+    folderPath: typeof record.folderPath === 'string' ? record.folderPath : '',
+    summary: typeof record.summary === 'string' ? record.summary : '',
+    description: typeof record.description === 'string' ? record.description : '',
+    priorityName: typeof record.priorityName === 'string' ? record.priorityName : '',
+    steps,
+  };
 }
