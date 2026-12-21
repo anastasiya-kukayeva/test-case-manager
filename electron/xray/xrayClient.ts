@@ -1,4 +1,4 @@
-import { net } from 'electron';
+import { session, type Session } from 'electron';
 import { jiraPasswordFromEnv } from './jiraPassword';
 
 export type XrayDeploymentKind = 'cloud' | 'server';
@@ -161,6 +161,18 @@ function describeNetworkError(error: unknown): string {
   return detail ? `Нет соединения с Jira: ${detail}` : 'Нет соединения с Jira';
 }
 
+let jiraSession: Session | null = null;
+
+function jiraRequestSession(): Session {
+  if (!jiraSession) {
+    // A browser User-Agent makes Jira treat POST as a browser call and fail XSRF,
+    // even when X-Atlassian-Token is no-check. Keep the app window user agent unchanged.
+    jiraSession = session.fromPartition('jira-rest');
+    jiraSession.setUserAgent('test-case-manager');
+  }
+  return jiraSession;
+}
+
 async function requestText(
   url: string,
   init: RequestInit,
@@ -168,7 +180,7 @@ async function requestText(
   let response: Response;
   try {
     // Chromium stack: Windows certificate store and system proxy, unlike Node fetch.
-    response = await net.fetch(url, { ...init, signal: AbortSignal.timeout(30_000) });
+    response = await jiraRequestSession().fetch(url, { ...init, signal: AbortSignal.timeout(30_000) });
   } catch (error) {
     throw new Error(describeNetworkError(error));
   }
