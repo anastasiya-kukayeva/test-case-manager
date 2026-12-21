@@ -41,6 +41,16 @@ export type XrayCreatedTest = {
   stepError?: string;
 };
 
+export type XrayUpdateTestRequest = {
+  issueKey: string;
+  issueId: string;
+  folderPath: string;
+  summary: string;
+  description: string;
+  priorityName: string;
+  steps: Array<{ action: string; data: string; result: string }>;
+};
+
 const REGION_HOSTS: Record<'us' | 'eu' | 'au', string> = {
   us: 'https://us.xray.cloud.getxray.app',
   eu: 'https://eu.xray.cloud.getxray.app',
@@ -706,6 +716,234 @@ async function createServerTest(
     }
   }
   return { issueId, issueKey, warnings, stepError };
+}
+
+const ISSUE_KEY = /^[A-Z][A-Z0-9_]+-\d+$/;
+
+function normalizeIssueKey(value: string): string {
+  const issueKey = value.trim().toUpperCase();
+  if (!ISSUE_KEY.test(issueKey)) {
+    throw new Error('Ключ теста Xray указан неверно');
+  }
+  return issueKey;
+}
+
+async function graphqlCloud(
+  connection: XrayConnectionInput,
+  query: string,
+  variables: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  const host = await cloudHost(connection);
+  const token = await authenticateCloud(host, connection.clientId.trim(), connection.clientSecret.trim());
+  const response = await requestText(`${host}/api/v2/graphql`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify({ query, variables }),
+  });
+  const record = asRecord(response.body);
+  const errors = record && Array.isArray(record.errors) ? record.errors : [];
+  if (response.status < 200 || response.status >= 300 || errors.length > 0) {
+    throw new Error(jiraErrorMessage(response.body, response.status));
+  }
+  return asRecord(record?.data) ?? {};
+}
+
+async function cloudIssueId(connection: XrayConnectionInput, issueKey: string, knownId: string): Promise<string> {
+  if (knownId.trim()) {
+    return knownId.trim();
+  }
+  const data = await graphqlCloud(
+    connection,
+    `query FindTest($jql: String!) {
+      getTests(jql: $jql, limit: 1) {
+        results { issueId }
+      }
+    }`,
+    { jql: `key = ${issueKey}` },
+  );
+  const results = asRecord(data.getTests)?.results;
+  const first = Array.isArray(results) ? asRecord(results[0]) : null;
+  const issueId = typeof first?.issueId === 'string' ? first.issueId : '';
+  if (!issueId) {
+    throw new Error(`В Xray не найден тест ${issueKey}`);
+  }
+  return issueId;
+}
+
+async function replaceCloudSteps(
+  connection: XrayConnectionInput,
+  issueId: string,
+  steps: XrayUpdateTestRequest['steps'],
+): Promise<void> {
+  await graphqlCloud(
+    connection,
+    `mutation ClearSteps($issueId: String!) {
+      removeAllTestSteps(issueId: $issueId)
+    }`,
+    { issueId },
+  );
+  for (const step of steps) {
+    await graphqlCloud(
+      connection,
+      `mutation AddStep($issueId: String!, $step: CreateStepInput!) {
+        addTestStep(issueId: $issueId, step: $step) { id }
+      }`,
+      { issueId, step: { action: step.action, data: step.data, result: step.result } },
+    );
+  }
+}
+
+async function updateCloudTest(
+  connection: XrayConnectionInput,
+  test: XrayUpdateTestRequest,
+): Promise<XrayCreatedTest> {
+  const issueKey = normalizeIssueKey(test.issueKey);
+  const baseUrl = normalizeJiraBaseUrl(connection.baseUrl);
+  const headers = authHeaders({ ...connection, deployment: 'cloud' }, baseUrl);
+  const fields: Record<string, unknown> = {
+    summary: test.summary,
+    description: plainTextToAdf(test.description),
+  };
+  if (test.priorityName.trim()) {
+    fields.priority = { name: test.priorityName.trim() };
+  }
+  const updated = await requestText(`${baseUrl}/rest/api/3/issue/${encodeURIComponent(issueKey)}`, {
+    method: 'PUT',
+    headers: { ...headers, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fields }),
+  });
+  if (updated.status < 200 || updated.status >= 300) {
+    throw new Error(jiraErrorMessage(updated.body, updated.status));
+  }
+  const issueId = await cloudIssueId(connection, issueKey, test.issueId);
+  let stepError: string | undefined;
+  try {
+    await replaceCloudSteps(connection, issueId, test.steps);
+    if (test.folderPath.trim()) {
+      await graphqlCloud(
+        connection,
+        `mutation MoveTest($issueId: String!, $folderPath: String!) {
+          updateTestFolder(issueId: $issueId, folderPath: $folderPath)
+        }`,
+        { issueId, folderPath: test.folderPath },
+      );
+    }
+  } catch (error) {
+    stepError = error instanceof Error ? error.message : 'Поля обновлены, но шаги не записаны';
+  }
+  return { issueId, issueKey, warnings: [], stepError };
+}
+
+function readServerStepIds(body: unknown): string[] {
+  const list = Array.isArray(body)
+    ? body
+    : Array.isArray(asRecord(body)?.steps)
+      ? (asRecord(body)?.steps as unknown[])
+      : [];
+  return list.flatMap((item) => {
+    const record = asRecord(item);
+    if (!record || record.id == null) {
+      return [];
+    }
+    return [String(record.id)];
+  });
+}
+
+async function replaceServerSteps(
+  baseUrl: string,
+  headers: Record<string, string>,
+  issueKey: string,
+  steps: XrayUpdateTestRequest['steps'],
+): Promise<void> {
+  const current = await requestText(`${baseUrl}/rest/raven/1.0/api/test/${encodeURIComponent(issueKey)}/step`, {
+    headers,
+  });
+  if (current.status < 200 || current.status >= 300) {
+    throw new Error(jiraErrorMessage(current.body, current.status));
+  }
+  for (const stepId of readServerStepIds(current.body)) {
+    const removed = await requestText(
+      `${baseUrl}/rest/raven/1.0/api/test/${encodeURIComponent(issueKey)}/step/${encodeURIComponent(stepId)}`,
+      { method: 'DELETE', headers },
+    );
+    if (removed.status < 200 || removed.status >= 300) {
+      throw new Error(jiraErrorMessage(removed.body, removed.status));
+    }
+  }
+  for (const [index, step] of steps.entries()) {
+    const added = await requestText(`${baseUrl}/rest/raven/1.0/api/test/${encodeURIComponent(issueKey)}/step`, {
+      method: 'PUT',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ step: step.action, data: step.data, result: step.result }),
+    });
+    if (added.status < 200 || added.status >= 300) {
+      throw new Error(`Шаг ${index + 1} не записан: ${jiraErrorMessage(added.body, added.status)}`);
+    }
+  }
+}
+
+async function updateServerTest(
+  connection: XrayConnectionInput,
+  test: XrayUpdateTestRequest,
+): Promise<XrayCreatedTest> {
+  const issueKey = normalizeIssueKey(test.issueKey);
+  const baseUrl = normalizeJiraBaseUrl(connection.baseUrl);
+  const headers = authHeaders({ ...connection, deployment: 'server' }, baseUrl);
+  const fields: Record<string, unknown> = {
+    summary: test.summary,
+    description: test.description,
+  };
+  if (test.priorityName.trim()) {
+    fields.priority = { name: test.priorityName.trim() };
+  }
+  const updated = await requestText(`${baseUrl}/rest/api/2/issue/${encodeURIComponent(issueKey)}`, {
+    method: 'PUT',
+    headers: { ...headers, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fields }),
+  });
+  if (updated.status < 200 || updated.status >= 300) {
+    throw new Error(jiraErrorMessage(updated.body, updated.status));
+  }
+  let stepError: string | undefined;
+  try {
+    await replaceServerSteps(baseUrl, headers, issueKey, test.steps);
+    const projectKey = issueKey.split('-')[0] ?? '';
+    if (test.folderPath.trim() && projectKey) {
+      const folderId = await ensureFolder(baseUrl, headers, projectKey, test.folderPath);
+      const linked = await requestText(
+        `${baseUrl}/rest/raven/1.0/api/testrepository/${encodeURIComponent(projectKey)}/folders/${folderId}/tests`,
+        {
+          method: 'PUT',
+          headers: { ...headers, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ add: [issueKey] }),
+        },
+      );
+      if (linked.status < 200 || linked.status >= 300) {
+        stepError = `Тест обновлён, но не попал в папку: ${jiraErrorMessage(linked.body, linked.status)}`;
+      }
+    }
+  } catch (error) {
+    stepError = error instanceof Error ? error.message : 'Поля обновлены, но шаги не записаны';
+  }
+  return { issueId: test.issueId, issueKey, warnings: [], stepError };
+}
+
+export async function updateXrayManualTest(
+  connection: XrayConnectionInput,
+  test: XrayUpdateTestRequest,
+): Promise<XrayCreatedTest> {
+  if (connection.deployment === 'server') {
+    return updateServerTest(connection, test);
+  }
+  const baseUrl = normalizeJiraBaseUrl(connection.baseUrl);
+  if (baseUrl.includes('.atlassian.net') || connection.deployment === 'cloud') {
+    return updateCloudTest(connection, test);
+  }
+  return updateServerTest(connection, test);
 }
 
 export async function createXrayManualTest(

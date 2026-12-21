@@ -15,7 +15,9 @@ import {
   createXrayManualTest,
   parseXrayConnection,
   probeXray,
+  updateXrayManualTest,
   type XrayCreateTestRequest,
+  type XrayUpdateTestRequest,
 } from '../xray/xrayClient';
 
 function getBrowserWindowFromEvent(event: Electron.IpcMainInvokeEvent): BrowserWindow | null {
@@ -171,6 +173,10 @@ export function registerIpcHandlers(): void {
       const stored = electronStore.get('xrayConnection');
       return createXrayManualTest(parseXrayConnection(stored), parseCreateTest(request.test));
     }
+    if (request?.action === 'updateManualTest') {
+      const stored = electronStore.get('xrayConnection');
+      return updateXrayManualTest(parseXrayConnection(stored), parseUpdateTest(request.test));
+    }
     throw new Error('Неизвестная операция Xray');
   });
 }
@@ -202,5 +208,19 @@ function parseCreateTest(value: unknown): XrayCreateTestRequest {
     description: typeof record.description === 'string' ? record.description : '',
     priorityName: typeof record.priorityName === 'string' ? record.priorityName : '',
     steps,
+  };
+}
+
+function parseUpdateTest(value: unknown): XrayUpdateTestRequest {
+  const created = parseCreateTest(value);
+  const record = value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
+  return {
+    issueKey: typeof record.issueKey === 'string' ? record.issueKey : '',
+    issueId: typeof record.issueId === 'string' ? record.issueId : '',
+    folderPath: created.folderPath,
+    summary: created.summary,
+    description: created.description,
+    priorityName: created.priorityName,
+    steps: created.steps,
   };
 }

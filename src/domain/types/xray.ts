@@ -52,6 +52,17 @@ export type XrayCreateTestRequest = {
   steps: XrayManualStep[];
 };
 
+/** Update one existing Test. The Jira key is the stored xrayIssueKey. */
+export type XrayUpdateTestRequest = {
+  issueKey: string;
+  issueId: string;
+  folderPath: string;
+  summary: string;
+  description: string;
+  priorityName: string;
+  steps: XrayManualStep[];
+};
+
 export type XrayCreatedTest = {
   issueId: string;
   issueKey: string;

@@ -127,4 +127,58 @@ export const xrayExportActions = {
     }
     return results;
   },
+
+  async updateCase(input: {
+    row: XrayExportRow;
+    priorityNames: XrayPriorityMap;
+  }): Promise<XrayExportRowResult> {
+    const { row } = input;
+    const caseId = row.testCase.id;
+    const issueKey = row.testCase.xrayIssueKey?.trim() ?? '';
+    if (!issueKey) {
+      return {
+        taskKey: row.task.taskKey,
+        caseId,
+        ok: false,
+        message: 'У кейса нет ключа Xray',
+      };
+    }
+    if (row.draft.blockedReason || !row.draft.folderPath) {
+      return {
+        taskKey: row.task.taskKey,
+        caseId,
+        ok: false,
+        message: row.draft.blockedReason ?? 'укажите название задачи в Xray',
+      };
+    }
+    try {
+      const updated = await xrayGateway.updateManualTest({
+        issueKey,
+        issueId: row.testCase.xrayIssueId?.trim() ?? '',
+        folderPath: row.draft.folderPath,
+        summary: row.draft.summary,
+        description: row.draft.description,
+        priorityName: input.priorityNames[row.testCase.priority]?.trim() ?? '',
+        steps: row.draft.steps,
+      });
+      if (updated.issueId && updated.issueId !== row.testCase.xrayIssueId) {
+        await persistLink(row.task, caseId, { issueId: updated.issueId, issueKey: updated.issueKey });
+      }
+      return {
+        taskKey: row.task.taskKey,
+        caseId,
+        ok: !updated.stepError,
+        message: updated.stepError || `обновлён ${updated.issueKey}`,
+        issueKey: updated.issueKey,
+      };
+    } catch (error) {
+      return {
+        taskKey: row.task.taskKey,
+        caseId,
+        ok: false,
+        message: error instanceof Error ? error.message : 'Не удалось обновить тест',
+        issueKey,
+      };
+    }
+  },
 };

@@ -7,7 +7,6 @@ import { HomePage } from '@/pages/HomePage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { TaskDetailPage } from '@/pages/TaskDetailPage';
 import { PsiExportPage } from '@/pages/PsiExportPage';
-import { XrayExportPage } from '@/pages/XrayExportPage';
 import { TasksListPage } from '@/pages/TasksListPage';
 import { AppRoutes } from '@/routes/paths';
 
@@ -72,7 +71,7 @@ export function AppRouter() {
         <Route index element={<HomePage />} />
         <Route path={AppRoutes.tasks} element={<TasksListPage />} />
         <Route path={AppRoutes.psiExport} element={<PsiExportPage />} />
-        <Route path={AppRoutes.xrayExport} element={<XrayExportPage />} />
+        <Route path="/tasks/xray-export" element={<Navigate to={AppRoutes.tasks} replace />} />
         <Route path={AppRoutes.taskCurrent} element={<TaskDetailPage />} />
         <Route
           path={AppRoutes.allTestCases}

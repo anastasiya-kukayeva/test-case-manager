@@ -17,8 +17,7 @@ export function AppSidebar() {
   const isOnTasks =
     location.pathname === AppRoutes.tasks ||
     location.pathname === AppRoutes.taskCurrent ||
-    location.pathname === AppRoutes.psiExport ||
-    location.pathname === AppRoutes.xrayExport;
+    location.pathname === AppRoutes.psiExport;
   const isOnRegression =
     location.pathname === AppRoutes.regression || location.pathname.startsWith('/regression/');
 

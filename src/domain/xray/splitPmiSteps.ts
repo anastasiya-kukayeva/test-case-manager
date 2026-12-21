@@ -1,5 +1,6 @@
 import type { RichTextContent } from '@/domain/types/testCase';
 import type { XrayManualStep } from '@/domain/types/xray';
+import { richTextToXrayText } from '@/domain/xray/richTextToXrayText';
 
 const NUMBERED_LINE = /^\s*\d+[.)]\s+/;
 
@@ -144,7 +145,7 @@ export function splitPmiSteps(input: {
 
   const actions = stepActions(input.steps);
   const preconditions = input.preconditions.trim();
-  const verification = (input.verificationResult.plainText ?? '').trim();
+  const verification = richTextToXrayText(input.verificationResult);
   const ordered = preconditions ? [preconditions, ...actions] : [...actions];
 
   if (ordered.length === 0 && verification) {

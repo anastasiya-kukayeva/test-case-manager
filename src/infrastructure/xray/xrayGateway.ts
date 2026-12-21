@@ -4,6 +4,7 @@ import type {
   XrayCreateTestRequest,
   XrayCreatedTest,
   XrayProbeResult,
+  XrayUpdateTestRequest,
 } from '@/domain/types/xray';
 
 function requireXrayApi() {
@@ -82,6 +83,18 @@ export const xrayGateway = {
         throw error;
       }
       throw AppError.fromUnknown(error, 'Не удалось создать тест в Xray');
+    }
+  },
+
+  async updateManualTest(test: XrayUpdateTestRequest): Promise<XrayCreatedTest> {
+    try {
+      const result = await requireXrayApi().call({ action: 'updateManualTest', test });
+      return parseCreated(result);
+    } catch (error) {
+      if (error instanceof AppError) {
+        throw error;
+      }
+      throw AppError.fromUnknown(error, 'Не удалось обновить тест в Xray');
     }
   },
 };

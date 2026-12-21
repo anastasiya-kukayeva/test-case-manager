@@ -113,6 +113,19 @@ describe('splitPmiSteps', () => {
     expect(split.warnings).toContain('нет шагов');
   });
 
+  it('keeps line breaks and list markers in the expected result', () => {
+    const split = splitPmiSteps({
+      preconditions: '',
+      steps: rich('<ol><li><p>Шаг</p></li></ol>', 'Шаг'),
+      verificationResult: rich(
+        '<p>Первая строка</p><p>Вторая строка</p><ul><li><p>Пункт</p></li></ul>',
+        'Первая строкаВторая строкаПункт',
+      ),
+    });
+
+    expect(split.steps[0]?.result).toBe('Первая строка\nВторая строка\n- Пункт');
+  });
+
   it('warns when a step contained an image', () => {
     const split = splitPmiSteps({
       preconditions: '',

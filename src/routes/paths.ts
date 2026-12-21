@@ -4,8 +4,6 @@ export const AppRoutes = {
   taskCurrent: '/tasks/current',
   /** Combined PSI Word export from several tasks */
   psiExport: '/tasks/psi-export',
-  /** Create Xray manual tests from PMI tasks */
-  xrayExport: '/tasks/xray-export',
   /** @deprecated use tasks */
   projects: '/tasks',
   /** All test cases across recent tasks */

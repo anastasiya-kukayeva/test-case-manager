@@ -23,6 +23,13 @@ function exportTaskKey(filePath: string | null, taskId: string): string {
   return `file:${filePath.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase()}`;
 }
 
+export function pmiExportTaskFromDocument(
+  document: TaskDocument,
+  filePath: string | null,
+): PmiExportTask {
+  return toExportTask(document, filePath);
+}
+
 function toExportTask(document: TaskDocument, filePath: string | null): PmiExportTask {
   const meta = document.meta;
   return {

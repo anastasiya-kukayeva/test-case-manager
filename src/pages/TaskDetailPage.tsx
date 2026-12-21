@@ -14,16 +14,18 @@ import {
   IconArrowLeft,
   IconDeviceFloppy,
   IconFileWord,
+  IconFileExport,
   IconListDetails,
   IconX,
 } from '@tabler/icons-react';
 import dayjs from 'dayjs';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { exportActions } from '@/application/export/exportActions';
 import { projectActions } from '@/application/project/projectActions';
 import { confirmAction } from '@/application/ui/confirmAction';
 import { ImportWordTestCasesButton } from '@/components/testCases/ImportWordTestCasesButton';
+import { XrayExportModal } from '@/components/xray/XrayExportModal';
 import { FormRichTextEditor } from '@/components/editor/FormRichTextEditor';
 import { ProseTextarea } from '@/components/editor/ProseTextarea';
 import { DirectoryApplicationSelect } from '@/components/directory/DirectoryApplicationSelect';
@@ -44,6 +46,7 @@ export function TaskDetailPage() {
   const backTo = openedFromApplications ? AppRoutes.applications : AppRoutes.tasks;
   const backLabel = openedFromApplications ? 'К списку Приложений' : 'К списку задач';
   const leavingRef = useRef(false);
+  const [xrayExportOpened, setXrayExportOpened] = useState(false);
 
   const leaveTaskPage = useCallback(
     async (to: string) => {
@@ -137,6 +140,16 @@ export function TaskDetailPage() {
             >
               Тест-кейсы задачи
             </Button>
+            {templateId === 'pmi' ? (
+              <Button
+                size="sm"
+                variant="light"
+                leftSection={<IconFileExport size={14} />}
+                onClick={() => setXrayExportOpened(true)}
+              >
+                Выгрузка в Xray
+              </Button>
+            ) : null}
             <ImportWordTestCasesButton />
             <Button
               size="sm"
@@ -327,6 +340,7 @@ export function TaskDetailPage() {
           </Stack>
         </Card>
       </FadeIn>
+      <XrayExportModal opened={xrayExportOpened} onClose={() => setXrayExportOpened(false)} />
     </Stack>
   );
 }
