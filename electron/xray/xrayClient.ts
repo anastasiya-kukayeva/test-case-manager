@@ -194,7 +194,11 @@ function authHeaders(connection: XrayConnectionInput, baseUrl: string): Record<s
       throw new Error('Для Jira Cloud нужны email и API-токен Atlassian');
     }
     const basic = Buffer.from(`${email}:${token}`, 'utf8').toString('base64');
-    return { Authorization: `Basic ${basic}`, Accept: 'application/json' };
+    return {
+      Authorization: `Basic ${basic}`,
+      Accept: 'application/json',
+      'X-Atlassian-Token': 'no-check',
+    };
   }
   if (connection.authMode === 'password') {
     const username = connection.username.trim();
@@ -203,13 +207,21 @@ function authHeaders(connection: XrayConnectionInput, baseUrl: string): Record<s
       throw new Error('Для Jira укажите логин и пароль');
     }
     const basic = Buffer.from(`${username}:${password}`, 'utf8').toString('base64');
-    return { Authorization: `Basic ${basic}`, Accept: 'application/json' };
+    return {
+      Authorization: `Basic ${basic}`,
+      Accept: 'application/json',
+      'X-Atlassian-Token': 'no-check',
+    };
   }
   const personal = connection.personalToken.trim();
   if (!personal) {
     throw new Error('Для Jira укажите персональный токен');
   }
-  return { Authorization: `Bearer ${personal}`, Accept: 'application/json' };
+  return {
+    Authorization: `Bearer ${personal}`,
+    Accept: 'application/json',
+    'X-Atlassian-Token': 'no-check',
+  };
 }
 
 function deploymentFromServerInfo(
