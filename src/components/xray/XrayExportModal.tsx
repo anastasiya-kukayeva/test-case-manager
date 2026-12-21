@@ -5,7 +5,6 @@ import {
   Checkbox,
   Group,
   Modal,
-  ScrollArea,
   Stack,
   Table,
   Text,
@@ -20,6 +19,13 @@ import { buildXrayCaseDraft } from '@/domain/xray/xrayTestDraft';
 import { xrayConnectionStorage } from '@/infrastructure/xray/xrayConnectionStorage';
 import { AppRoutes } from '@/routes/paths';
 import { useProjectStore } from '@/stores/useProjectStore';
+
+const CASE_LABEL_LIMIT = 100;
+
+function caseListLabel(value: string): string {
+  const text = value.trim();
+  return text.length > CASE_LABEL_LIMIT ? text.slice(0, CASE_LABEL_LIMIT) : text;
+}
 
 type XrayExportModalProps = {
   opened: boolean;
@@ -51,7 +57,7 @@ export function XrayExportModal({ opened, onClose }: XrayExportModalProps) {
     }
     setResults({});
     const exportable = current.document.testCases.filter((item) => !item.regressionOnly);
-    setSelectedIds(exportable.filter((item) => !item.xrayIssueKey).map((item) => item.id));
+    setSelectedIds([]);
     setPreviewId(exportable[0]?.id ?? null);
     void xrayConnectionStorage
       .load()
@@ -130,8 +136,29 @@ export function XrayExportModal({ opened, onClose }: XrayExportModalProps) {
   };
 
   return (
-    <Modal opened={opened} onClose={onClose} title="Выгрузка ПМИ в Xray" centered size="xl">
-      <Stack gap="md">
+    <Modal
+      opened={opened}
+      onClose={onClose}
+      title="Выгрузка ПМИ в Xray"
+      centered
+      size={1120}
+      styles={{
+        content: {
+          width: 1120,
+          maxWidth: '96vw',
+          height: '86vh',
+          display: 'flex',
+          flexDirection: 'column',
+        },
+        body: {
+          flex: 1,
+          minHeight: 0,
+          display: 'flex',
+          flexDirection: 'column',
+        },
+      }}
+    >
+      <Stack gap="md" style={{ flex: 1, minHeight: 0 }}>
         {connectionReady ? null : (
           <Alert color="yellow" title="Нет подключения">
             Сначала укажите адрес Jira и нажмите «Проверить» в настройках.
@@ -167,8 +194,17 @@ export function XrayExportModal({ opened, onClose }: XrayExportModalProps) {
           Какие кейсы перенести
         </Text>
         {cases.length === 0 ? <Text size="sm">В задаче нет кейсов для выгрузки.</Text> : null}
-        <Group align="flex-start" grow preventGrowOverflow={false} wrap="nowrap">
-          <ScrollArea.Autosize mah={420} w="42%">
+        <div style={{ display: 'flex', gap: 16, flex: 1, minHeight: 0, alignItems: 'stretch' }}>
+          <div
+            style={{
+              width: 380,
+              flex: '0 0 380px',
+              minWidth: 380,
+              overflow: 'auto',
+              borderRight: '1px solid var(--mantine-color-default-border)',
+              paddingRight: 12,
+            }}
+          >
             <Stack gap="xs">
               {cases.map((testCase) => {
                 const draft = task ? buildXrayCaseDraft(testCase, task) : null;
@@ -179,6 +215,7 @@ export function XrayExportModal({ opened, onClose }: XrayExportModalProps) {
                     <Checkbox
                       checked={selectedIds.includes(testCase.id)}
                       disabled={disabled}
+                      style={{ flex: 1, minWidth: 0 }}
                       onChange={() => {
                         setPreviewId(testCase.id);
                         setSelectedIds((currentIds) =>
@@ -191,10 +228,10 @@ export function XrayExportModal({ opened, onClose }: XrayExportModalProps) {
                         <Stack gap={2}>
                           <Text
                             size="sm"
-                            style={{ cursor: 'pointer' }}
+                            style={{ cursor: 'pointer', overflowWrap: 'anywhere' }}
                             onClick={() => setPreviewId(testCase.id)}
                           >
-                            {draft?.summary ?? testCase.number}
+                            {caseListLabel(draft?.summary ?? testCase.number)}
                           </Text>
                           {already ? (
                             <Text size="xs" c="dimmed">
@@ -204,7 +241,7 @@ export function XrayExportModal({ opened, onClose }: XrayExportModalProps) {
                         </Stack>
                       }
                     />
-                    <Stack gap={4} align="flex-end">
+                    <Stack gap={4} align="flex-end" style={{ flex: '0 0 auto' }}>
                       <Button
                         size="compact-sm"
                         variant={previewId === testCase.id ? 'light' : 'subtle'}
@@ -228,8 +265,8 @@ export function XrayExportModal({ opened, onClose }: XrayExportModalProps) {
                 );
               })}
             </Stack>
-          </ScrollArea.Autosize>
-          <Stack gap="sm" style={{ minWidth: 0 }}>
+          </div>
+          <Stack gap="sm" style={{ flex: 1, minWidth: 0, overflow: 'auto' }}>
             {previewCase && previewDraft ? (
               <>
                 <Text fw={600}>{previewDraft.summary}</Text>
@@ -285,7 +322,7 @@ export function XrayExportModal({ opened, onClose }: XrayExportModalProps) {
               <Text size="sm">Выберите кейс, чтобы увидеть предпросмотр.</Text>
             )}
           </Stack>
-        </Group>
+        </div>
         <Group justify="flex-end">
           <Button variant="default" onClick={onClose}>
             Закрыть
