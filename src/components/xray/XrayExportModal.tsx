@@ -1,11 +1,13 @@
 import {
   Alert,
+  Badge,
   Button,
   Checkbox,
   Group,
   Modal,
   ScrollArea,
   Stack,
+  Table,
   Text,
   TextInput,
 } from '@mantine/core';
@@ -33,6 +35,7 @@ export function XrayExportModal({ opened, onClose }: XrayExportModalProps) {
   const [creating, setCreating] = useState(false);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [results, setResults] = useState<Record<string, XrayExportRowResult>>({});
+  const [previewId, setPreviewId] = useState<string | null>(null);
 
   const task = current
     ? pmiExportTaskFromDocument(current.document, current.filePath)
@@ -47,11 +50,9 @@ export function XrayExportModal({ opened, onClose }: XrayExportModalProps) {
       return;
     }
     setResults({});
-    setSelectedIds(
-      current.document.testCases
-        .filter((item) => !item.regressionOnly && !item.xrayIssueKey)
-        .map((item) => item.id),
-    );
+    const exportable = current.document.testCases.filter((item) => !item.regressionOnly);
+    setSelectedIds(exportable.filter((item) => !item.xrayIssueKey).map((item) => item.id));
+    setPreviewId(exportable[0]?.id ?? null);
     void xrayConnectionStorage
       .load()
       .then((connection) => {
@@ -63,6 +64,8 @@ export function XrayExportModal({ opened, onClose }: XrayExportModalProps) {
   }, [opened, current?.document.meta.id]);
 
   const blockedReason = task && !task.xrayTaskName ? 'укажите название задачи в Xray' : null;
+  const previewCase = cases.find((item) => item.id === previewId) ?? null;
+  const previewDraft = previewCase && task ? buildXrayCaseDraft(previewCase, task) : null;
 
   const createSelected = async () => {
     if (!task || !current) {
@@ -127,7 +130,7 @@ export function XrayExportModal({ opened, onClose }: XrayExportModalProps) {
   };
 
   return (
-    <Modal opened={opened} onClose={onClose} title="Выгрузка ПМИ в Xray" centered size="lg">
+    <Modal opened={opened} onClose={onClose} title="Выгрузка ПМИ в Xray" centered size="xl">
       <Stack gap="md">
         {connectionReady ? null : (
           <Alert color="yellow" title="Нет подключения">
@@ -164,56 +167,125 @@ export function XrayExportModal({ opened, onClose }: XrayExportModalProps) {
           Какие кейсы перенести
         </Text>
         {cases.length === 0 ? <Text size="sm">В задаче нет кейсов для выгрузки.</Text> : null}
-        <ScrollArea.Autosize mah={320}>
-          <Stack gap="xs">
-            {cases.map((testCase) => {
-              const draft = task ? buildXrayCaseDraft(testCase, task) : null;
-              const already = Boolean(testCase.xrayIssueKey);
-              const disabled = already || Boolean(blockedReason);
-              return (
-                <Group key={testCase.id} justify="space-between" wrap="nowrap" align="flex-start">
-                  <Checkbox
-                    checked={selectedIds.includes(testCase.id)}
-                    disabled={disabled}
-                    onChange={() => {
-                      setSelectedIds((currentIds) =>
-                        currentIds.includes(testCase.id)
-                          ? currentIds.filter((id) => id !== testCase.id)
-                          : [...currentIds, testCase.id],
-                      );
-                    }}
-                    label={
-                      <Stack gap={2}>
-                        <Text size="sm">{draft?.summary ?? testCase.number}</Text>
-                        {already ? (
-                          <Text size="xs" c="dimmed">
-                            уже в Xray {testCase.xrayIssueKey}
+        <Group align="flex-start" grow preventGrowOverflow={false} wrap="nowrap">
+          <ScrollArea.Autosize mah={420} w="42%">
+            <Stack gap="xs">
+              {cases.map((testCase) => {
+                const draft = task ? buildXrayCaseDraft(testCase, task) : null;
+                const already = Boolean(testCase.xrayIssueKey);
+                const disabled = already || Boolean(blockedReason);
+                return (
+                  <Group key={testCase.id} justify="space-between" wrap="nowrap" align="flex-start">
+                    <Checkbox
+                      checked={selectedIds.includes(testCase.id)}
+                      disabled={disabled}
+                      onChange={() => {
+                        setPreviewId(testCase.id);
+                        setSelectedIds((currentIds) =>
+                          currentIds.includes(testCase.id)
+                            ? currentIds.filter((id) => id !== testCase.id)
+                            : [...currentIds, testCase.id],
+                        );
+                      }}
+                      label={
+                        <Stack gap={2}>
+                          <Text
+                            size="sm"
+                            style={{ cursor: 'pointer' }}
+                            onClick={() => setPreviewId(testCase.id)}
+                          >
+                            {draft?.summary ?? testCase.number}
                           </Text>
-                        ) : null}
-                        {results[testCase.id] ? (
-                          <Text size="xs" c={results[testCase.id]?.ok ? 'green' : 'red'}>
-                            {results[testCase.id]?.message}
-                          </Text>
-                        ) : null}
-                      </Stack>
-                    }
-                  />
-                  {already ? (
-                    <Button
-                      size="compact-sm"
-                      variant="light"
-                      loading={updatingId === testCase.id}
-                      disabled={!connectionReady || Boolean(blockedReason) || updatingId !== null}
-                      onClick={() => void updateOne(testCase.id)}
-                    >
-                      Обновить
-                    </Button>
-                  ) : null}
-                </Group>
-              );
-            })}
+                          {already ? (
+                            <Text size="xs" c="dimmed">
+                              уже в Xray {testCase.xrayIssueKey}
+                            </Text>
+                          ) : null}
+                        </Stack>
+                      }
+                    />
+                    <Stack gap={4} align="flex-end">
+                      <Button
+                        size="compact-sm"
+                        variant={previewId === testCase.id ? 'light' : 'subtle'}
+                        onClick={() => setPreviewId(testCase.id)}
+                      >
+                        Показать
+                      </Button>
+                      {already ? (
+                        <Button
+                          size="compact-sm"
+                          variant="light"
+                          loading={updatingId === testCase.id}
+                          disabled={!connectionReady || Boolean(blockedReason) || updatingId !== null}
+                          onClick={() => void updateOne(testCase.id)}
+                        >
+                          Обновить
+                        </Button>
+                      ) : null}
+                    </Stack>
+                  </Group>
+                );
+              })}
+            </Stack>
+          </ScrollArea.Autosize>
+          <Stack gap="sm" style={{ minWidth: 0 }}>
+            {previewCase && previewDraft ? (
+              <>
+                <Text fw={600}>{previewDraft.summary}</Text>
+                <Text size="sm" c="dimmed">
+                  {previewDraft.folderPath ?? 'Папка не задана'}
+                </Text>
+                {previewCase.xrayIssueKey ? (
+                  <Badge color="green" variant="light" w="fit-content">
+                    уже в Xray {previewCase.xrayIssueKey}
+                  </Badge>
+                ) : null}
+                {previewDraft.blockedReason ? (
+                  <Badge color="yellow" variant="light" w="fit-content">
+                    {previewDraft.blockedReason}
+                  </Badge>
+                ) : null}
+                {results[previewCase.id] ? (
+                  <Alert color={results[previewCase.id]?.ok ? 'green' : 'red'}>
+                    {results[previewCase.id]?.message}
+                  </Alert>
+                ) : null}
+                {previewDraft.warnings.map((warning) => (
+                  <Text key={warning} size="sm" c="yellow.8">
+                    {warning}
+                  </Text>
+                ))}
+                <Text size="sm" fw={600}>
+                  Описание
+                </Text>
+                <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
+                  {previewDraft.description || '—'}
+                </Text>
+                <Table>
+                  <Table.Thead>
+                    <Table.Tr>
+                      <Table.Th>№</Table.Th>
+                      <Table.Th>Action</Table.Th>
+                      <Table.Th>Expected Result</Table.Th>
+                    </Table.Tr>
+                  </Table.Thead>
+                  <Table.Tbody>
+                    {previewDraft.steps.map((step, index) => (
+                      <Table.Tr key={`${previewCase.id}-${index}`}>
+                        <Table.Td>{index + 1}</Table.Td>
+                        <Table.Td style={{ whiteSpace: 'pre-wrap' }}>{step.action || '—'}</Table.Td>
+                        <Table.Td style={{ whiteSpace: 'pre-wrap' }}>{step.result || '—'}</Table.Td>
+                      </Table.Tr>
+                    ))}
+                  </Table.Tbody>
+                </Table>
+              </>
+            ) : (
+              <Text size="sm">Выберите кейс, чтобы увидеть предпросмотр.</Text>
+            )}
           </Stack>
-        </ScrollArea.Autosize>
+        </Group>
         <Group justify="flex-end">
           <Button variant="default" onClick={onClose}>
             Закрыть
