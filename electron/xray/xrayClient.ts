@@ -1,3 +1,6 @@
+import { net } from 'electron';
+import { jiraPasswordFromEnv } from './jiraPassword';
+
 export type XrayDeploymentKind = 'cloud' | 'server';
 
 export type XrayConnectionInput = {
@@ -113,11 +116,52 @@ function jiraErrorMessage(body: unknown, status: number): string {
   return `HTTP ${status}`;
 }
 
+function describeNetworkError(error: unknown): string {
+  const parts: string[] = [];
+  let current: unknown = error;
+  const seen = new Set<unknown>();
+  while (current && typeof current === 'object' && !seen.has(current)) {
+    seen.add(current);
+    const record = current as { message?: unknown; code?: unknown; cause?: unknown };
+    if (typeof record.code === 'string' && record.code) {
+      parts.push(record.code);
+    }
+    if (typeof record.message === 'string' && record.message && record.message !== 'fetch failed') {
+      parts.push(record.message);
+    }
+    current = record.cause;
+  }
+  const text = parts.join(' ');
+  if (/ENOTFOUND|EAI_AGAIN|ERR_NAME_NOT_RESOLVED/i.test(text)) {
+    return 'Адрес Jira не найден. Проверьте имя сервера.';
+  }
+  if (/ECONNREFUSED|ERR_CONNECTION_REFUSED/i.test(text)) {
+    return 'Jira не приняла соединение. Проверьте адрес и порт.';
+  }
+  if (/CERT|certificate|ERR_CERT|UNABLE_TO_VERIFY|SELF_SIGNED/i.test(text)) {
+    return 'Сертификат Jira не принят. Откройте этот адрес в браузере и проверьте, что сертификат установлен на этом компьютере.';
+  }
+  if (/ETIMEDOUT|UND_ERR_CONNECT_TIMEOUT|ERR_CONNECTION_TIMED_OUT|TimeoutError|aborted/i.test(text)) {
+    return 'Jira не ответила за 30 секунд.';
+  }
+  if (/ERR_PROXY|PROXY/i.test(text)) {
+    return 'Прокси не пустил запрос к Jira.';
+  }
+  const detail = parts.filter((part) => !/^[A-Z0-9_]+$/.test(part)).join('; ');
+  return detail ? `Нет соединения с Jira: ${detail}` : 'Нет соединения с Jira';
+}
+
 async function requestText(
   url: string,
   init: RequestInit,
 ): Promise<{ status: number; body: unknown; text: string }> {
-  const response = await fetch(url, { ...init, signal: AbortSignal.timeout(30_000) });
+  let response: Response;
+  try {
+    // Chromium stack: Windows certificate store and system proxy, unlike Node fetch.
+    response = await net.fetch(url, { ...init, signal: AbortSignal.timeout(30_000) });
+  } catch (error) {
+    throw new Error(describeNetworkError(error));
+  }
   const text = await response.text();
   let body: unknown = text;
   if (text) {
@@ -144,7 +188,7 @@ function authHeaders(connection: XrayConnectionInput, baseUrl: string): Record<s
   }
   if (connection.authMode === 'password') {
     const username = connection.username.trim();
-    const password = connection.password;
+    const password = connection.password || jiraPasswordFromEnv();
     if (!username || !password) {
       throw new Error('Для Jira укажите логин и пароль');
     }

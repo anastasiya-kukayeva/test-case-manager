@@ -233,6 +233,7 @@ export function XrayConnectionCard() {
                 />
                 <PasswordInput
                   label="Пароль"
+                  description="Либо оставьте пустым и впишите пароль в JIRA_PASSWORD в файле .env в корне проекта"
                   placeholder={stored.password ? 'сохранён' : ''}
                   value={form.password}
                   onChange={(event) => patch({ password: event.currentTarget.value })}

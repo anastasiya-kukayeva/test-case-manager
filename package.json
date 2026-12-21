@@ -1,6 +1,6 @@
 {
   "name": "test-case-manager",
-  "version": "1.0.23",
+  "version": "1.0.25",
   "description": "Desktop Test Case Manager for Windows",
   "main": "dist-electron/main.js",
   "private": true,

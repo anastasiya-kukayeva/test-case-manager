@@ -2,6 +2,7 @@ import { app, BrowserWindow, session, shell } from 'electron';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { registerIpcHandlers } from './ipc/handlers';
+import { loadJiraPassword } from './xray/jiraPassword';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -69,6 +70,7 @@ function enableRussianSpellcheck(): void {
 }
 
 app.whenReady().then(() => {
+  loadJiraPassword(process.env.APP_ROOT ?? '');
   enableRussianSpellcheck();
   console.log('[tcm] Electron ready', {
     devServer: VITE_DEV_SERVER_URL ?? null,
