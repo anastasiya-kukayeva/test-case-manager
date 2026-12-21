@@ -14,16 +14,8 @@ export type XrayCaseDraft = {
   blockedReason: string | null;
 };
 
-export function xrayTestSummary(testCase: Pick<TestCase, 'number' | 'title' | 'goal'>): string {
-  const title = testCase.title.trim();
-  const goalLine =
-    testCase.goal.plainText
-      .split(/\r?\n/)
-      .map((line) => line.trim())
-      .find(Boolean) ?? '';
-  const label = title || goalLine || 'Без названия';
-  const number = testCase.number.trim();
-  const summary = number ? `${number}. ${label}` : label;
+export function xrayTestSummary(testCase: Pick<TestCase, 'jiraTestName'>): string {
+  const summary = testCase.jiraTestName.trim();
   return summary.length > SUMMARY_LIMIT ? summary.slice(0, SUMMARY_LIMIT) : summary;
 }
 
@@ -43,6 +35,10 @@ export function buildXrayCaseDraft(
     folderPath,
     steps: split.steps,
     warnings: split.warnings,
-    blockedReason: folderPath ? null : 'укажите название задачи в Xray',
+    blockedReason: !folderPath
+      ? 'укажите название задачи в Xray'
+      : xrayTestSummary(testCase)
+        ? null
+        : 'укажите название теста в Jira',
   };
 }

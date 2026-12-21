@@ -25,6 +25,8 @@ export type TestCase = {
   id: string;
   number: string;
   title: string;
+  /** Optional Jira Test summary. Empty until the editor field is filled. */
+  jiraTestName: string;
   section: string;
   module: string;
   author: string;

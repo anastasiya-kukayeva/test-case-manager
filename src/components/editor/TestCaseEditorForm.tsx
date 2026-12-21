@@ -167,6 +167,20 @@ export function TestCaseEditorForm({
                   />
                 )}
               />
+              {isPsi ? null : (
+                <Controller
+                  name="jiraTestName"
+                  control={control}
+                  render={({ field }) => (
+                    <TextInput
+                      label="Название теста в Jira"
+                      mt="md"
+                      maxLength={255}
+                      {...field}
+                    />
+                  )}
+                />
+              )}
               {isPsi ? (
                 <Controller
                   name="title"

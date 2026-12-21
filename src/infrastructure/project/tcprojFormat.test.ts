@@ -30,6 +30,7 @@ describe('serializeTaskDocument / parseTaskFileContent', () => {
           id: 'case-1',
           number: '4',
           title: 'Успешная оплата',
+          jiraTestName: 'Проверить оплату',
           xrayIssueId: '10001',
           xrayIssueKey: 'CALC-4',
         }),
@@ -46,6 +47,7 @@ describe('serializeTaskDocument / parseTaskFileContent', () => {
     expect(parsed.meta.xrayTaskName).toBe('Счёт на оплату');
     expect(parsed.testCases[0]?.xrayIssueId).toBe('10001');
     expect(parsed.testCases[0]?.xrayIssueKey).toBe('CALC-4');
+    expect(parsed.testCases[0]?.jiraTestName).toBe('Проверить оплату');
     expect(parsed.meta.regressionConclusions).toBe('');
     expect(parsed.testCases.map((item) => [item.id, item.number, item.title])).toEqual([
       ['case-1', '4', 'Успешная оплата'],

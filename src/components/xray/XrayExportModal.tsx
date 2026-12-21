@@ -35,7 +35,7 @@ type XrayExportModalProps = {
 export function XrayExportModal({ opened, onClose }: XrayExportModalProps) {
   const navigate = useNavigate();
   const current = useProjectStore((state) => state.current);
-  const [projectKey, setProjectKey] = useState('');
+  const [projectKey, setProjectKey] = useState('BPMQA');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [connectionReady, setConnectionReady] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -209,7 +209,7 @@ export function XrayExportModal({ opened, onClose }: XrayExportModalProps) {
               {cases.map((testCase) => {
                 const draft = task ? buildXrayCaseDraft(testCase, task) : null;
                 const already = Boolean(testCase.xrayIssueKey);
-                const disabled = already || Boolean(blockedReason);
+                const disabled = already || Boolean(blockedReason) || Boolean(draft?.blockedReason);
                 return (
                   <Group key={testCase.id} justify="space-between" wrap="nowrap" align="flex-start">
                     <Checkbox
@@ -231,11 +231,16 @@ export function XrayExportModal({ opened, onClose }: XrayExportModalProps) {
                             style={{ cursor: 'pointer', overflowWrap: 'anywhere' }}
                             onClick={() => setPreviewId(testCase.id)}
                           >
-                            {caseListLabel(draft?.summary ?? testCase.number)}
+                            {caseListLabel(draft?.summary || 'Без названия теста в Jira')}
                           </Text>
                           {already ? (
                             <Text size="xs" c="dimmed">
                               уже в Xray {testCase.xrayIssueKey}
+                            </Text>
+                          ) : null}
+                          {!already && draft?.blockedReason ? (
+                            <Text size="xs" c="dimmed">
+                              {draft.blockedReason}
                             </Text>
                           ) : null}
                         </Stack>
@@ -254,7 +259,12 @@ export function XrayExportModal({ opened, onClose }: XrayExportModalProps) {
                           size="compact-sm"
                           variant="light"
                           loading={updatingId === testCase.id}
-                          disabled={!connectionReady || Boolean(blockedReason) || updatingId !== null}
+                          disabled={
+                            !connectionReady ||
+                            Boolean(blockedReason) ||
+                            Boolean(draft?.blockedReason) ||
+                            updatingId !== null
+                          }
                           onClick={() => void updateOne(testCase.id)}
                         >
                           Обновить

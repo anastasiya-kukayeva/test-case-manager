@@ -63,6 +63,7 @@ export const psiResultSchema = z.object({
 export const testCaseEditorSchema = z.object({
   number: z.string().min(1, 'Укажите номер теста'),
   title: z.string(),
+  jiraTestName: z.string(),
   section: z.string(),
   module: z.string(),
   author: z.string(),

@@ -465,6 +465,7 @@ export function parsedPmiToTestCase(parsed: ParsedPmiTestCase, number: string): 
     id: nanoid(),
     number,
     title: parsed.title,
+    jiraTestName: '',
     section: '',
     module: '',
     author: '',

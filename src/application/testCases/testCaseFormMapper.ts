@@ -102,6 +102,7 @@ export function testCaseToFormValues(testCase: TestCase): TestCaseEditorFormValu
   return {
     number: testCase.number,
     title: testCase.title,
+    jiraTestName: testCase.jiraTestName ?? '',
     section: testCase.section,
     module: testCase.module,
     author: testCase.author ?? '',
@@ -139,6 +140,7 @@ export function formValuesToTestCasePatch(
   return {
     number: values.number.trim(),
     title: values.title.trim(),
+    jiraTestName: values.jiraTestName.trim(),
     section: values.section.trim(),
     module: values.module.trim(),
     author: values.author.trim(),

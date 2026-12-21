@@ -87,6 +87,7 @@ export function createEmptyTestCase(partial?: Partial<TestCase>): TestCase {
     id: partial?.id ?? nanoid(),
     number: partial?.number ?? `TC-${Date.now().toString().slice(-6)}`,
     title: partial?.title ?? '',
+    jiraTestName: partial?.jiraTestName ?? '',
     section: partial?.section ?? '',
     module: partial?.module ?? '',
     author: partial?.author ?? '',

@@ -39,21 +39,11 @@ describe('xrayFolderPath', () => {
 });
 
 describe('xrayTestSummary', () => {
-  it('uses the case number and title, then the first goal line', () => {
-    expect(
-      xrayTestSummary({
-        number: '3',
-        title: 'Проверить проведение оплаты',
-        goal: createEmptyRichText('другой текст'),
-      }),
-    ).toBe('3. Проверить проведение оплаты');
-    expect(
-      xrayTestSummary({
-        number: '3',
-        title: '',
-        goal: createEmptyRichText('Первая строка\nвторая'),
-      }),
-    ).toBe('3. Первая строка');
+  it('uses only the Jira test name, without the case number', () => {
+    expect(xrayTestSummary({ jiraTestName: 'Проверить проведение оплаты' })).toBe(
+      'Проверить проведение оплаты',
+    );
+    expect(xrayTestSummary({ jiraTestName: '  ' })).toBe('');
   });
 
   it('blocks a draft until the Xray task name is filled', () => {
@@ -61,6 +51,7 @@ describe('xrayTestSummary', () => {
       createEmptyTestCase({
         number: '1',
         title: 'Вход',
+        jiraTestName: 'Вход в систему',
         goal: createEmptyRichText('Цель входа'),
         preconditions: 'Есть пользователь',
         steps: { html: '<ol><li><p>Открыть</p></li></ol>', plainText: 'Открыть' },

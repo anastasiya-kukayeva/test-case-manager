@@ -244,6 +244,7 @@ export function validateTaskDocument(value: unknown): TaskDocument {
       includeInRegression: testCase.includeInRegression === true,
       includeInTaskRegression: testCase.includeInTaskRegression === true,
       regressionOnly: testCase.regressionOnly === true,
+      jiraTestName: typeof testCase.jiraTestName === 'string' ? testCase.jiraTestName : '',
       xrayIssueId: optionalLink(testCase.xrayIssueId),
       xrayIssueKey: optionalLink(testCase.xrayIssueKey),
     })),

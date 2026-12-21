@@ -58,6 +58,7 @@ function buildTestCaseCopy(
   return createEmptyTestCase({
     number: nextTestCaseNumber(targetCases),
     title,
+    jiraTestName: existing.jiraTestName,
     section: existing.section,
     module: existing.module,
     author: existing.author,
